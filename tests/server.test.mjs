@@ -33,7 +33,7 @@ test("server: every preset, privacy, join, custom options and restart during exc
       assert.equal(game.status,201);
       assert.equal(game.room.rules.id,id);
       assert.equal(game.room.players.length,4);
-      assert.equal(game.room.players[0].hand.length,["custom","taiwan"].includes(id)?17:14);
+      assert.equal(game.room.players[0].hand.length,["custom","taiwan","filipino"].includes(id)?17:14);
       assert.equal(game.room.players.filter(p=>p.bot).length,3);
       const seen=await request(game.room.code);
       assert.equal(seen.room.viewerSeat,null);

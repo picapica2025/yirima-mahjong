@@ -25,8 +25,9 @@ function conservation(s) {
   assert.equal(new Set(all.map(t=>t.id)).size, all.length,"duplicate physical tile");
   assert.equal(all.length,deckSize(s.rules),"lost tile");
   for (const p of s.players) {
-    assert.ok(p.hand.every(t=>t.type<34));
-    assert.ok(p.flowers.every(t=>t.type>=(s.rules.id==="shanghai"?31:34)));
+    assert.ok(p.hand.every(t=>t.type<34 || (s.rules.id==="american" && [46,47].includes(t.type))));
+    assert.ok(p.flowers.every(t=>t.type>=(s.rules.id==="filipino"?27:s.rules.id==="shanghai"?31:34)));
+    if(s.rules.id==="filipino")assert.ok(p.hand.every(t=>t.type<27));
   }
 }
 
@@ -352,4 +353,170 @@ test("上海敲聽鎖定摸切，過胡本局停胡，風刻與補花計分",()=
   applyAction(s,token(0),{type:"discard",tileId:600});
   assert.ok(p.missed);
   assert.equal(scoreWin(s.rules,p,s.game,{type:28,id:601},false),null);
+});
+
+import { card, lines, joker, flower, americanCalls, americanScore, cardPaths } from "../lib/american.ts";
+import { payment } from "../lib/scoring.ts";
+import { responsibleSeat } from "../lib/zungjung.ts";
+
+test("中庸：無番雞和、同系列取高、列明封頂和兼容多種拆法",()=>{
+  const score=(types,melds=[],opts={},self=true)=>{
+    const hand=tiles(types),win=hand.at(-1);
+    return scoreWin(preset("zungjung"),{hand:self?hand:hand.slice(0,-1),seat:2,melds},
+      {dealer:0,turn:20,wall:[{}],...opts},win,self);
+  };
+  const chow={kind:"chi",tiles:tiles([0,1,2],500),open:true};
+  const chicken=score([3,4,5,12,12,12,24,25,26,28,28],[chow]);
+  assert.deepEqual(chicken,{han:1,yaku:["雞和 1分"]});
+  const four=score([0,0,0,3,3,3,14,14,14,23,23,23,27,27]);
+  assert.equal(four.han,160);
+  assert.deepEqual(four.yaku,["門前清 5分","對對和 30分","四暗刻 125分"]);
+  const gates=score([0,0,0,1,2,3,4,5,6,7,8,8,8,1]);
+  assert.deepEqual(gates,{han:480,yaku:["九蓮寶燈 480分"]});
+  assert.equal(score([0,0,0,0,1,1,1,1,2,2,2,2,27,27]).han,480);
+  assert.equal(score([31,31,31,32,32,32,33,33,33,0,0,0,1,1]).han,320);
+  const seven=score([0,0,0,0,14,14,19,19,25,25,32,32,33,33]);
+  assert.equal(seven.han,30);
+  const orphan=score([0,8,9,17,18,26,27,28,29,30,31,32,33,31]);
+  assert.equal(orphan.han,160);
+  const many=score([0,1,2,3,4,5,6,7,8,9,10,11,21,21]);
+  assert.equal(many.han,50);
+  assert.equal(score([3,4,5,12,12,12,24,25,26,28,28],[chow],{wall:[],afterKan:true}).han,20);
+});
+test("中庸：同巡跟打免責，自己曾打則均付，過巡不追溯",()=>{
+  const g={sameTurn:[],lastDiscard:{from:3,tile:{type:5}}};
+  const split=(han,from)=>[0,1,2,3].map(p=>payment(preset("zungjung"),g,0+han,0,p,from));
+  assert.deepEqual(split(70,3),[0,25,25,160]);
+  assert.deepEqual(split(25,3),[0,25,25,25]);
+  assert.deepEqual(split(70),[0,70,70,70]);
+  g.sameTurn=[{seat:0,type:3},{seat:1,type:5},{seat:2,type:5},{seat:3,type:5}];
+  assert.deepEqual(split(70,3),[0,160,25,25]);
+  g.sameTurn[0].type=5;
+  assert.deepEqual(split(70,3),[0,70,70,70]);
+  g.sameTurn.push({seat:0,type:4},{seat:3,type:5});
+  assert.equal(responsibleSeat(g,0,5,3),3);
+});
+test("美式：牌卡任一指定門色均能胡，缺單或對不可用百搭",()=>{
+  assert.equal(lines.length,13);
+  for(const line of card) {
+    const types=line.sets.flatMap(([t,n])=>[...Array(Math.min(4,n)).fill(t),...Array(Math.max(0,n-4)).fill(joker)]);
+    assert.equal(types.length,14);
+    const hand=tiles(types);
+    assert.ok(americanScore({hand,melds:[]},hand.at(-1),true),line.name);
+    assert.ok(cardPaths(hand,[],1)[0].short===0);
+  }
+  const win=types=>{
+    const hand=tiles(types);
+    return americanScore({hand,melds:[]},hand.at(-1),true);
+  };
+  const base=[0,0,0,0,9,9,9,9,18,18,18,18];
+  assert.equal(win([...base,flower,joker]),null);
+  assert.ok(win([...base.slice(0,-1),joker,flower,flower]));
+  assert.equal(win([0,1,2,3,4,5,6,7,joker,flower,flower,flower,flower,flower]),null);
+  assert.ok(!americanScore({hand:tiles([...base,flower]),melds:[]},{id:401,type:joker},false));
+  assert.deepEqual(americanCalls({hand:tiles([0,0,0,0]),melds:[]},{type:joker,id:401}),[]);
+});
+test("美式三傳：八百搭八花、傳向、禁止傳百搭、阻擋上輪殘留請求",()=>{
+  const s=friends("american");
+  const deck=[...s.game.wall,...s.players.flatMap(p=>p.hand)];
+  assert.equal(deck.length,152);
+  for(const type of [joker,flower])assert.equal(deck.filter(t=>t.type===type).length,8);
+  const withWild=s.players.find(p=>p.hand.some(t=>t.type===joker));
+  if(withWild) {
+    const bad=[withWild.hand.find(t=>t.type===joker),...withWild.hand.filter(t=>t.type!==joker).slice(0,2)];
+    assert.throws(()=>applyAction(s,withWild.token,{type:"exchange",tileIds:bad.map(t=>t.id)}),/百搭/);
+  }
+  for(let step=1;step<=3;step++){
+    const prompt=publicView(s,token(0)).prompt;
+    const give=s.players.map(p=>p.hand.filter(t=>t.type!==joker).slice(0,3).map(t=>t.id));
+    for(const p of s.players)applyAction(s,p.token,{type:"exchange",tileIds:give[p.seat],prompt});
+    for(const p of s.players)assert.ok(give[p.seat].every(id=>s.players[(p.seat+step)%4].hand.some(t=>id===t.id)));
+    const own=publicView(s,token(0));
+    assert.deepEqual(own.players[0].received.slice().sort(),give[4-step].slice().sort());
+    assert.ok(own.players.slice(1).every(p=>!p.received));
+    assert.ok(publicView(s).players.every(p=>!p.received));
+    assert.throws(()=>applyAction(s,token(0),{type:"exchange",tileIds:give[0],prompt}),e=>e.status===409);
+    conservation(s);
+  }
+  assert.equal(s.game.phase,"discard");
+  assert.equal(s.game.wall.length,99);
+});
+test("美式五張明組不補牌，打前換回百搭，過期換牌無效",()=>{
+  const s=friends("american");
+  const [p,q]=s.players;
+  s.game.phase="discard";s.game.exchange=undefined;s.game.charleston=undefined;
+  p.hand=tiles([0,1,2,3,4,5,6,7,8,9,10,11,12,13]);
+  q.hand=tiles([0,0,0,joker,1,1,1,1,2,2,2,joker,22],500);
+  s.game.lastDrawnId=p.hand.at(-1).id;
+  const n=s.game.wall.length;
+  applyAction(s,p.token,{type:"discard",tileId:p.hand[0].id});
+  const call=choices(s,q).find(c=>c.consumeIds?.length===4);
+  assert.ok(call);
+  applyAction(s,q.token,{type:"claim",kind:"pon",consumeIds:call.consumeIds});
+  for(const next of s.players.slice(2))if(s.game.phase==="claim" && choices(s,next).length)applyAction(s,next.token,{type:"pass"});
+  assert.equal(q.melds[0].tiles.length,5);
+  assert.equal(q.hand.length,9);
+  assert.equal(s.game.wall.length,n);
+  assert.equal(s.game.current,1);
+  assert.ok(!choices(s,q).some(a=>a.type==="ankan" || a.type==="added"));
+  // A separate existing exposure may be redeemed, with no extra draw.
+  s.players[2].melds=[{kind:"pon",open:true,from:0,tiles:tiles([22,22,joker],600)}];
+  const action=choices(s,q).find(c=>c.type==="redeem");
+  assert.ok(action);
+  const prompt=publicView(s,q.token).prompt;
+  applyAction(s,q.token,{...action,prompt});
+  assert.ok(q.hand.some(t=>t.id===602));
+  assert.equal(s.players[2].melds[0].tiles[2].type,22);
+  assert.throws(()=>applyAction(s,q.token,{...action,prompt}),e=>e.status===409);
+  assert.ok(choices(s,q).some(a=>a.type==="tsumo"));
+  applyAction(s,q.token,{type:"tsumo"});
+  assert.deepEqual(s.game.result.deltas,[-80,240,-80,-80]);
+});
+
+import { settleOtherHands } from "../lib/world.ts";
+
+test("菲律賓：七對加一組分順、刻，未成組、過界順不能胡",()=>{
+  const r=preset("filipino");
+  const score=types=>{
+    const hand=tiles(types);
+    return scoreWin(r,{hand,melds:[],seat:0,flowers:[{id:501,type:33}]},{dealer:0,wall:[{}],turn:4},hand.at(-1),true);
+  };
+  const pairs=[0,0,2,2,6,6,9,9,15,15,22,22,26,26];
+  assert.ok(score([...pairs,10,11,12]).yaku.includes("七對加一組 2倍"));
+  assert.ok(score([...pairs,13,13,13]).yaku.includes("七對加一組 2倍"));
+  assert.equal(score([...pairs,12,14,17]),null);
+  assert.equal(score([...pairs,7,8,9]),null);
+  assert.ok(score([0,0,0,0,3,3,7,7,12,12,19,19,24,24,10,11,12]));
+  assert.deepEqual([0,1,2,3].map(i=>payment(r,{},4,1,i,3)),[4,0,4,8]);
+});
+test("菲律賓：暗槓即付，字牌與花連續後補摸也只計一次",()=>{
+  const s=friends("filipino");
+  const p=s.players[0];
+  p.hand=tiles([0,0,0,0,4,5,7,7,8,11,12,13,15,16,17,24,24]);
+  s.game.lastDrawnId=p.hand.at(-1).id;
+  s.game.wall=tiles([2,3,32,36,27],600);
+  const before=p.flowers.length;
+  applyAction(s,p.token,{type:"ankan",tileType:0});
+  assert.deepEqual(s.players.map(p=>p.score),[3,-1,-1,-1]);
+  assert.equal(p.flowers.length,before+3);
+  assert.equal(p.hand.at(-1).type,3);
+  assert.equal(s.game.wall.length,1);
+});
+test("古典：未胡三家彼此補差額，莊家雙收付，總分守恆",()=>{
+  const s=friends("vintage");
+  const [east,south,west,north]=s.players;
+  for(const p of s.players)p.flowers=[];
+  east.hand=tiles([2,2,2]); // 暗刻 4
+  south.hand=tiles([0,0,0]); // 幺九暗刻 8
+  west.hand=tiles([28,28]); // 非自風非圈風 0
+  north.hand=tiles([13,14,15]);
+  settleOtherHands(s.players,north.seat,s.game);
+  // 東 -8 +8；南 +8 +8；西 -8 -8
+  assert.deepEqual(s.players.map(p=>p.score),[0,16,-16,0]);
+  assert.equal(s.game.adjustments.length,6);
+  const pay=(winner,payer)=>payment(s.rules,s.game,48,winner,payer,1);
+  assert.deepEqual([0,1,2,3].map(i=>pay(3,i)),[96,48,48,0]);
+  assert.deepEqual([0,1,2,3].map(i=>pay(0,i)),[0,96,96,96]);
+  const hand=tiles([0,8,9,17,18,26,27,28,29,30,31,32,33,33]);
+  assert.equal(scoreWin(s.rules,{...east,hand},s.game,hand.at(-1),true).han,500);
 });

@@ -1,7 +1,7 @@
 // The client selects a preset. Only this allowlist can describe a server room.
 export type RuleId = "riichi" | "classic" | "hk" | "guangdong" | "taiwan" | "singapore" |
   "battle" | "river" | "mcr" | "changsha" | "hangzhou" | "red" | "shenyang" | "custom" |
-  "shanghai" | "beijing" | "wuhan";
+  "shanghai" | "beijing" | "wuhan" | "zungjung" | "american" | "filipino" | "vintage";
 
 export type Rules = {
   id: RuleId;
@@ -22,12 +22,12 @@ export type Rules = {
 };
 export const suits = ["萬", "筒", "索"];
 export const winds = ["東", "南", "西", "北"];
-export const honors = [...winds, "白", "發", "中", "春", "夏", "秋", "冬", "梅", "蘭", "菊", "竹", "貓", "鼠", "雞", "蜈"];
+export const honors = [...winds, "白", "發", "中", "春", "夏", "秋", "冬", "梅", "蘭", "菊", "竹", "貓", "鼠", "雞", "蜈", "百", "花"];
 export const tileText = (type: number) => type < 27 ? (type % 9 + 1) + suits[Math.floor(type / 9)] : honors[type - 27];
-export const deckSize = (r: Rules) => 108 + (r.honors === "all" ? 28 : r.honors === "red" ? 4 : 0) + r.flowers;
+export const deckSize = (r: Rules) => r.id==="american"?152:108 + (r.honors === "all" ? 28 : r.honors === "red" ? 4 : 0) + r.flowers;
 export const sichuan = (r: Rules) => r.id === "battle" || r.id === "river";
 export const units = (r: Rules) => r.id === "taiwan" || r.id === "singapore" ? "台" : r.id === "mcr" ? "分" :
-  r.id==="shanghai" || r.id==="beijing" ? "點／份" : "番";
+  r.id==="filipino"?"倍":["zungjung","american","vintage"].includes(r.id) ? "分" : r.id==="shanghai" || r.id==="beijing" ? "點／份" : "番";
 export const baseRules: Rules = {
   id: "classic", cards: 13, honors: "all", flowers: 0, chi: true, pon: true,
   selfDraw: false, multiRon: true, manual:false, pairs: true, orphans: true, joker: -1,
@@ -36,7 +36,7 @@ export const baseRules: Rules = {
 
 type Edition = {
   label: string;
-  group: "經典" | "地方" | "自訂";
+  group: "經典" | "地方" | "國際" | "自訂";
   brief: string;
   guide: string;
   pay: string;
@@ -140,6 +140,30 @@ export const editions: Record<RuleId, Edition> = {
     guide:"每局翻一張定賴子，序數九接一，字牌按東南西北發白循環，中指發。賴子不可吃碰槓。須吃碰或明槓開口，小胡只許一賴且用二五八將，清一色、碰碰胡、全求人不限。",
     pay:"底 1，每副吃碰一番、槓兩番。無賴加一番；清一色、碰碰胡、全求人各兩番。點炮一份，自摸各付，六番封頂。友局不設皮、紅中槓、承包。",
     sample:[1,4,7,14,14],options:{orphans:false,pairs:false,multiRon:false},
+  },
+  zungjung: {
+    label:"中庸麻將",group:"國際",brief:"牌型加分，雞和也能胡，跟打免責。",
+    guide:"136 張，無花，四局輪莊。按中庸 v3.3 的牌型加分，同系列取高，無分雞和算 1 分。合計 320 封頂；列明 320 以上的牌型只取最高。七對可用未槓的四張作兩對。",
+    pay:"胡家共收牌值的三倍。自摸或不超過 25 分由三家均付；大牌點和其餘兩家各付 25，責任家包餘額。從胡家上次捨牌起，同牌首打者負責，若是胡家本人則均付。",
+    sample:[2,11,20,27,27],options:{multiRon:false},
+  },
+  american: {
+    label:"美式牌卡",group:"國際",brief:"三輪傳牌、八百搭，照本館牌卡湊胡。",
+    guide:"八花可互代，不補花。開局依序向右、對面、左各傳三張，不傳百搭。對照下方本館原創牌卡湊足 14 張；百搭只能補三張以上的同牌組，不能補單張和對子。",
+    pay:"非門清牌型可叫三至五張同牌組，不補摸。輪到你打牌時可用正牌換回任一明組的百搭。自摸每家付雙份，點胡銃家付雙份、另外兩家各一份。只打第一輪查爾斯頓，不設盲傳、禮讓傳或無百搭翻倍。",
+    sample:[47,46,33,33,46],options:{chi:false,joker:46,flowers:8,pairs:false,orphans:false,multiRon:false},
+  },
+  filipino:{
+    label:"菲律賓十六張",group:"國際",brief:"字牌一律補花，可胡七對加一組。",
+    guide:"萬筒索組成五組一對，或不副露的七對加一順或一刻。風牌、三元與八花均亮出補摸。無百搭，七對部分可用四張相同牌作兩對。",
+    pay:"底 1 倍。門清、清一色、全刻、無花、海底自摸、同門一至九各加 1，七對加一組另加 2。自摸各付兩份，點胡銃家兩份、旁家各一份。暗槓各家即付 1 點，流局保留。",
+    sample:[37,27,33,34,39], options:{cards:16,flowers:8,pairs:false,orphans:false,multiRon:false},
+  },
+  vintage:{
+    label:"中式古典",group:"國際",brief:"刻槓算底，莊家雙付，三家另算差額。",
+    guide:"留 14 張，八花，東圈四局。和牌底 10，另按刻、槓、字對、花牌與和法加底再翻倍。無七對，十三么、字一色、四喜等限 500 分。友局不計報聽。",
+    pay:"三家付胡家手牌值，放銃不另罰。未胡者按各自已成的刻槓、字對和花牌兩兩補差額，涉及莊家的每筆加倍。詳細分項在結算頁。",
+    sample:[27,27,27,38,34], options:{flowers:8,reserve:14,pairs:false,multiRon:false},
   },
   custom: {
     label: "自訂房規", group: "自訂", brief: "按你們習慣的牌組、吃碰與起胡番數開桌。",

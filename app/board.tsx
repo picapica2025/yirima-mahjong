@@ -6,6 +6,7 @@ import type { Tile } from "../lib/riichi";
 import { editions, suits, tileText, units, winds } from "../lib/variants";
 import { Brand, RulesSummary, Notice } from "./hall";
 import { MeldView, TileFace, tileName } from "./tiles";
+import { cardPaths, passes } from "../lib/american";
 
 type Seat = RoomView["players"][number];
 type Props = {
@@ -127,7 +128,7 @@ function Result({room,send,busy,error,connection}:Props) {
         <Exposed p={room.players[w.seat]}/>
       </article>)}
     </details>}
-    {!!result.adjustments?.length && <details><summary>槓分與流局結算</summary>
+    {!!result.adjustments?.length && <details><summary>{room.rules.id==="vintage"?"三家牌值與差額":"槓分與流局結算"}</summary>
       {result.adjustments.map((item,i)=><p key={i}>{item}</p>)}</details>}
     <Notice error={error} connection={connection}/>
     <div className="entry-actions">
@@ -160,11 +161,17 @@ export function Board(props:Props) {
   const missing=actions.some(c=>c.type==="missing");
   const setup=g.phase==="exchange" || g.phase==="missing";
   const hand=me.hand ?? [];
+  const recent=me.received??[];
+  const newDraw=recent.includes(g.drawnId??-1)?undefined:g.drawnId;
+  const american=r.id==="american";
+  const path=american && !g.result?cardPaths(hand,me.melds):[];
+  const direction=passes[g.charleston??0];
   const picked=hand.filter(t=>selection.includes(t.id));
   const selected=picked[0];
   const hasMissing=me.missingSuit!==undefined && hand.some(t=>Math.floor(t.type/9)===me.missingSuit);
   const isDealerTurn=g.current===me.seat && !setup && g.phase!=="claim";
   const playable=(t:Tile)=>{
+    if (exchange && american) return r.joker!==t.type && (selection.includes(t.id) || selection.length<3);
     if (exchange) return !selected || selection.includes(t.id) ||
       (selection.length<3 && Math.floor(selected.type/9)===Math.floor(t.type/9));
     return !!discard && (!discard.tileIds || discard.tileIds.includes(t.id));
@@ -177,7 +184,7 @@ export function Board(props:Props) {
   const inPlay=g.phase==="draw" || g.phase==="discard";
   const open=(p:"rules"|"rivers")=>{setPanel(p);dialog.current?.showModal();};
   const round=r.id==="riichi" || r.id==="mcr" ? winds[Math.floor(g.round/4)]+(g.round%4+1)+"局" : "第 "+(g.round+1)+" 局";
-  const message=exchange ? "請選同門三張" : missing ? "選一門定缺" : setup ? "已鎖定，等待其他人" :
+  const message=exchange ? american?direction+"傳三張":"請選同門三張" : missing ? "選一門定缺" : setup ? "已鎖定，等待其他人" :
     pending.length || (declare && g.phase==="claim") ? "要這張牌嗎？" : g.phase==="claim" ? "等待其他人回應" :
     r.id==="battle" && me.wins ? "已胡，觀戰中" : isDealerTurn ?
       g.phase==="draw"?"輪到你摸牌":hasMissing?"先打缺門的牌":me.missed?"本局停胡，只可摸切":me.wins||me.riichi||me.knocked?"只可摸切或胡牌":knock?"可敲聽，請選牌":"請選一張牌" :
@@ -206,7 +213,7 @@ export function Board(props:Props) {
             <span>{room.players[g.lastDiscard.from].wind}家<br/>{tileName(g.lastDiscard.tile)}</span>
             <TileFace tile={g.lastDiscard.tile}/>
           </div>}
-          {setup && <p>{g.phase==="exchange"?"換三張":"定缺"}　{room.players.filter(p=>p.ready).length}/4</p>}
+          {setup && <p>{american?direction+"傳牌":g.phase==="exchange"?"換三張":"定缺"}　{room.players.filter(p=>p.ready).length}/4</p>}
         </section>
         <div className="ticker"><span>{g.message}</span>
           <button onClick={()=>open("rivers")}>看完整牌河</button>
@@ -216,16 +223,25 @@ export function Board(props:Props) {
         <div className="hand-info">
           <strong aria-live="polite">{message}</strong>
           <span>{selected && !exchange ? "已選 "+tileName(selected) :
-            exchange ? picked.length+" / 3" : g.drawnId!==undefined && hand.some(t=>t.id===g.drawnId) ?
-            "摸到 "+tileName(hand.find(t=>t.id===g.drawnId)!) : me.wind+"家　"+me.handCount+" 張"}</span>
+            exchange ? picked.length+" / 3" : newDraw!==undefined && hand.some(t=>t.id===newDraw) ?
+            "摸到 "+tileName(hand.find(t=>t.id===newDraw)!) : me.wind+"家　"+me.handCount+" 張"}</span>
+          {!!recent.length && <span className="received-caption">換入 {hand.filter(t=>recent.includes(t.id)).map(tileName).join("、")}</span>}
           {g.phase==="claim" && g.claimDeadline && <Clock until={g.claimDeadline}/>}
         </div>
         <Exposed p={me}/>
+        {!!path.length && <details className="path-hint">
+          <summary>{path[0].line.name} · 還缺 {path[0].short} 張　看牌型建議</summary>
+          {path.map(c=><div key={c.line.name}>
+            <b>{c.line.name} · {c.line.points} 分 {c.line.closed?"門清":""}</b>
+            <p>{c.shape}</p>
+            <p>{c.short?"缺 "+c.missing.join("、"):"已湊齊"}{c.spare.length?"；可換出 "+c.spare.map(tileName).join("、"):""}</p>
+          </div>)}
+        </details>}
         <div className={"hand-row"+(hand.length>14?" long-hand":"")}>
-          {[...hand].sort((a,b)=>Number(a.id===g.drawnId)-Number(b.id===g.drawnId)).map((t,i)=>{
+          {[...hand].sort((a,b)=>Number(a.id===newDraw)-Number(b.id===newDraw)).map((t,i)=>{
             const chosen=selection.includes(t.id);
-            return <button key={t.id} className={"tile-button"+(t.id===g.drawnId?" drawn":"")+(hasMissing && me.missingSuit===Math.floor(t.type/9)?" to-clear":"")}
-              aria-label={"第"+(i+1)+"張，"+tileName(t)+(t.id===g.drawnId?"，剛摸到":"")}
+            return <button key={t.id} className={"tile-button"+(t.id===newDraw?" drawn":"")+(recent.includes(t.id)?" incoming":"")+(hasMissing && me.missingSuit===Math.floor(t.type/9)?" to-clear":"")}
+              aria-label={"第"+(i+1)+"張，"+tileName(t)+(t.id===newDraw?"，剛摸到":recent.includes(t.id)?"，剛換入":"")}
               disabled={busy || !playable(t)} aria-pressed={chosen}
               onClick={()=>select(chosen ? selection.filter(id=>id!==t.id) : exchange ? [...selection,t.id] : [t.id])}>
               <TileFace tile={t} selected={chosen} wildcard={r.joker===t.type}/>
@@ -234,7 +250,10 @@ export function Board(props:Props) {
         </div>
         <div className="action-bar">
           {exchange && <><button className="quiet-button" disabled={busy||!picked.length} onClick={()=>select([])}>重選</button>
-            <button className="primary-button" disabled={busy||picked.length!==3} onClick={()=>play({type:"exchange",tileIds:selection})}>確認換牌</button></>}
+            <button className="primary-button" disabled={busy||picked.length!==3} onClick={()=>play({type:"exchange",tileIds:selection})}>{american?"確認"+direction+"傳牌":"確認換牌"}</button></>}
+          {actions.filter(c=>c.type==="redeem").map(c=>
+            <button key={c.jokerId} className="action-button" disabled={busy}
+              onClick={()=>play({type:"redeem",tileId:c.tileId,jokerId:c.jokerId})}>{c.label}</button>)}
           {missing && suits.map((suit,i)=><button className="action-button" key={suit} disabled={busy}
             onClick={()=>play({type:"missing",suit:i})}>缺{ suit }（{hand.filter(t=>Math.floor(t.type/9)===i).length}）</button>)}
           {pending.map((c,i)=><button className={c.kind==="ron"?"gold-button":"action-button"} key={i}

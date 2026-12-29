@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { RoomView } from "../lib/game";
 import { customChoices, deckSize, editions, preset, readRules, ruleIds, tileText, units, winds, type Rules, type RuleId } from "../lib/variants";
 import { TileFace } from "./tiles";
+import { lines } from "../lib/american";
 
 export function Brand() {
   return <a className="brand" href="/" aria-label="返回麻將館">
@@ -33,6 +34,10 @@ export function RulesSummary({rules:r,full=false}:{rules:Rules;full?:boolean}) {
   </div> : <div className="rules-detail">
     <p>{edition.guide}</p>
     <p>{edition.pay}</p>
+    {r.id==="american" && <div className="card-lines">
+      <h3>本館牌卡 · {lines.length} 種</h3>
+      {lines.map(l=><p key={l.name}><b>{l.name} · {l.points} 分{l.closed?" · 門清":""}</b><br/>{l.text}</p>)}
+    </div>}
     {r.id !== "riichi" && <p>{r.id==="taiwan"?"流局連莊。":"每局輪莊。"}友局採本站列出的牌例，分數只作遊戲紀錄。</p>}
   </div>;
   return <div className="rule-summary">
@@ -96,8 +101,8 @@ type EntryProps={
   error:string;
 };
 
-export function Hall({name,onName,busy,error,options:r,change,create}:EntryProps & PickerProps & {create:(practice:boolean)=>void}) {
-  const [filter,setFilter]=useState<"經典"|"地方"|"自訂">(editions[r.id].group);
+export function Hall({name,onName,busy,error,options:r,change,create,ready}:EntryProps & PickerProps & {create:(practice:boolean)=>void;ready:boolean}) {
+  const [filter,setFilter]=useState<(typeof editions)[RuleId]["group"]>(editions[r.id].group);
   const [code,setCode]=useState("");
   const [joining,setJoining]=useState(false);
   const [saved,setSaved]=useState(r.id==="custom"?r:preset("custom"));
@@ -110,7 +115,7 @@ export function Hall({name,onName,busy,error,options:r,change,create}:EntryProps
   return <main className="landing-shell">
     <header className="mast"><Brand/><div className="nav-actions">
       <span className="nav-note">免登入，連結入座</span>
-      <button className="quiet-button" onClick={()=>setJoining(!joining)} aria-expanded={joining}>
+      <button className="quiet-button" disabled={!ready} onClick={()=>setJoining(!joining)} aria-expanded={joining}>
         {joining?"收起":"輸入房號"}
       </button>
     </div></header>
@@ -131,15 +136,15 @@ export function Hall({name,onName,busy,error,options:r,change,create}:EntryProps
       <div className="hall-content">
         <section className="library" aria-label="選擇玩法">
           <div className="hall-tabs">
-            {(["經典","地方","自訂"] as const).map(group=>
-              <button key={group} aria-pressed={filter===group}
+            {(["經典","地方","國際","自訂"] as const).map(group=>
+              <button key={group} disabled={!ready} aria-pressed={filter===group}
                 onClick={()=>{if (filter!==group) select(ruleIds.find(id=>editions[id].group===group)!);}}>
-                {group==="經典"?"經典玩法":group==="地方"?"地方玩法":"自訂房規"}
+                {group==="自訂"?"自訂房規":group+"玩法"}
               </button>)}
           </div>
           {filter==="自訂" ? <CustomRules options={r} change={change}/> :
             <div className="rule-list">{ruleIds.filter(id=>editions[id].group===filter).map(id=>
-              <button className="edition" key={id} aria-pressed={r.id===id} onClick={()=>select(id)}>
+              <button className="edition" disabled={!ready} key={id} aria-pressed={r.id===id} onClick={()=>select(id)}>
                 <TileFace tile={{id:1,type:editions[id].sample[0]}}/>
                 <span><strong>{editions[id].label}</strong><small>{editions[id].brief}</small></span>
               </button>
@@ -155,10 +160,10 @@ export function Hall({name,onName,busy,error,options:r,change,create}:EntryProps
           <RulesSummary rules={r}/>
           <form onSubmit={e=>{e.preventDefault();create(false);}}>
             <label htmlFor="host-name">你的暱稱</label>
-            <input id="host-name" autoComplete="nickname" placeholder="和朋友打牌用的名字" maxLength={16} value={name} onChange={e=>onName(e.target.value)}/>
+            <input id="host-name" disabled={!ready} autoComplete="nickname" placeholder="和朋友打牌用的名字" maxLength={16} value={name} onChange={e=>onName(e.target.value)}/>
             <div className="entry-actions">
-              <button className="primary-button" disabled={busy}>{busy?"開桌中…":"建立四人房"}</button>
-              {!r.manual && <button className="quiet-button" type="button" disabled={busy} onClick={()=>create(true)}>單人練習</button>}
+              <button className="primary-button" disabled={busy||!ready}>{!ready?"載入牌桌中…":busy?"開桌中…":"建立四人房"}</button>
+              {!r.manual && <button className="quiet-button" type="button" disabled={busy||!ready} onClick={()=>create(true)}>單人練習</button>}
             </div>
             <Notice error={error}/>
           </form>

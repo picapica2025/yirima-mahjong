@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 const ts = createRequire(process.env.MAHJONG_QA_DIR ?
   resolve(process.env.MAHJONG_QA_DIR,"tests.cjs") : import.meta.url)("typescript");
 
-const source = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+const source = await readFile(new URL("../app/home.tsx", import.meta.url), "utf8");
 const ast = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const names = new Set(["createRoom", "joinRoom", "sendAction"]);
 const functions = [];

@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("defines the multi-rule landing experience and retains the original identity", async () => {
   const [page, layout, hall, board] = await Promise.all([
-    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/home.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/hall.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/board.tsx", import.meta.url), "utf8"),
@@ -21,7 +21,7 @@ test("defines the multi-rule landing experience and retains the original identit
 
 test("keeps room state server-backed and private by construction", async () => {
   const [page, roomApi, engine, hosting, schema] = await Promise.all([
-    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/home.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/rooms/[code]/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/game.ts", import.meta.url), "utf8"),
     readFile(new URL("../.openai/hosting.json", import.meta.url), "utf8"),

@@ -12,6 +12,7 @@ export type Player = {
   seat: number;
   bot?: boolean;
   flowers?: Tile[];
+  received?: number[];
   missingSuit?: number;
   wins?: number;
   knocked?: boolean;
@@ -57,6 +58,8 @@ export type Game = {
   handId?: string;
   indicator?: Tile;
   decisionNumber?: number;
+  charleston?: number;
+  sameTurn?: {seat:number; type:number}[];
   proposal?: {
     seat:number; payments:number[]; reason:string; confirmed:number[];
     from?:number; tile?:Tile; repeat:boolean;

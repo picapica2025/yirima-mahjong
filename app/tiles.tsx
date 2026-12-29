@@ -26,8 +26,8 @@ export function TileFace({tile, selected, compact, wildcard}:{
             style={{gridArea:(1+Math.floor(pos/3))+" / "+(1+pos%3)}}/>
         )}</span>
         <strong className="suit-label">{kind==="pin" ? "筒" : "索"}</strong>
-      </> : <><b>{honors[t-27]}</b>{t>=34 && <small>{t>=42 ? "獸" : (t-34)%4+1}</small>}</>}
-    {wildcard && <i className="wild-mark">百</i>}
+      </> : <><b>{honors[t-27]}</b>{t>=34 && <small>{t===46?"搭":t===47?"✿":t>=42 ? "獸" : (t-34)%4+1}</small>}</>}
+    {wildcard && t!==46 && <i className="wild-mark">百</i>}
   </span>;
 }
 

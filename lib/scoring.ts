@@ -1,6 +1,9 @@
 import { coastalPayment, coastalScore } from "./coastal.ts";
 import { sichuanPayment, sichuanScore } from "./sichuan.ts";
 import { mcrScore } from "./mcr.ts";
+import { zungJungScore, responsibleSeat } from "./zungjung.ts";
+import { americanScore } from "./american.ts";
+import { classicalScore, filipinoScore } from "./world.ts";
 import { explosivePair, patterns, type Pattern } from "./patterns.ts";
 import type { Game, Player, Tile } from "./riichi.ts";
 import type { Rules } from "./variants.ts";
@@ -13,6 +16,9 @@ function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boole
       return coastalScore(r.id, s, p, g, tsumo);
     case "battle": case "river": return sichuanScore(s, p, g, tsumo, theoretical);
     case "mcr": return mcrScore(s, p, g, tsumo, win);
+    case "zungjung": return zungJungScore(s,p,g,win,tsumo);
+    case "vintage": return classicalScore(s,p,g,win,tsumo);
+    case "filipino": return filipinoScore(s,p,g,tsumo);
   }
   let han = 0;
   const yaku: string[] = [];
@@ -103,6 +109,7 @@ function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boole
 }
 
 export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean, theoretical = false) {
+  if (r.id==="american") return americanScore(p,win,tsumo);
   if (!tsumo && (r.selfDraw || win.type === r.joker)) return null;
   const hand = tsumo ? p.hand : [...p.hand, win];
   if (p.missingSuit !== undefined && hand.some(t => Math.floor(t.type / 9) === p.missingSuit)) return null;
@@ -118,9 +125,16 @@ export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean
 export function payment(r: Rules, g: Game, han: number, winner: number, payer: number, from?: number) {
   if (winner === payer) return 0;
   switch (r.id) {
+    case "filipino": case "american": return from===undefined || payer===from ? han*2 : han;
+    case "vintage": return winner===g.dealer || payer===g.dealer ? han*2 : han;
     case "hk": case "taiwan": case "singapore": case "guangdong":
       return coastalPayment(r.id, han, winner, payer, from, g);
     case "mcr": return 8 + (from === undefined || payer === from ? han : 0);
+    case "zungjung": {
+      const seat=responsibleSeat(g,winner,g.lastDiscard?.tile.type??-1,from);
+      if(han<=25 || seat===undefined)return han;
+      return payer===seat?3*han-50:25;
+    }
     case "shanghai": case "beijing":
       return from===undefined ? han : payer===from ? han*(r.id==="beijing"?3:1) : 0;
     case "battle": case "river":

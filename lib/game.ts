@@ -77,7 +77,7 @@ export function applyAction(s: RoomState, token: string, a: ClientAction) {
   const p = s.players.find(player => player.token === token && !player.bot);
   if (!p) throw new GameError("找不到你的座位，請重新加入房間",403);
   if (!a || typeof a.type !== "string" || (a.type === "claim" && a.consumeIds !== undefined &&
-      (!Array.isArray(a.consumeIds) || a.consumeIds.length > 3 || !a.consumeIds.every(Number.isInteger)))) {
+      (!Array.isArray(a.consumeIds) || a.consumeIds.length > (s.rules?.id==="american"?4:3) || !a.consumeIds.every(Number.isInteger)))) {
     throw new GameError("無效操作");
   }
   if (a.prompt !== undefined && a.prompt !== decision(s)) {
@@ -112,12 +112,14 @@ export function publicView(s: RoomState, token?: string) {
     players:s.players.map(p => ({
       seat:p.seat, name:p.name, score:p.score, bot:p.bot, wind:winds[(p.seat-(g?.dealer ?? 0)+4)%4],
       hand:p.seat === viewer?.seat ? sortTiles(p.hand) : undefined, handCount:p.hand.length,
+      received:p.seat===viewer?.seat ? p.received?.filter(id=>p.hand.some(t=>t.id===id)) : undefined,
       melds:p.melds, discards:p.discards, flowers:p.flowers, riichi:p.riichi,
       wins:p.wins, knocked:p.knocked, missed:p.missed, missingSuit:p.missingSuit, ready:setup ? Object.hasOwn(setup,p.seat) : undefined,
     })),
     game:g && {
       phase:g.phase, dealer:g.dealer, round:g.round, honba:g.honba, riichiSticks:g.riichiSticks,
       current:g.current, wallCount:Math.max(0,g.wall.length - (r.id === "riichi" ? 0 : r.reserve)),
+      charleston:g.charleston,
       doraIndicators:g.doraIndicators, indicator:g.indicator, lastDiscard:g.lastDiscard, claimDeadline:g.claimDeadline,
       drawnId:viewer && viewer.seat === g.current && g.phase === "discard" ? g.lastDrawnId : undefined,
       message:g.message, turn:g.turn, needsTick:!!pendingBot(s),

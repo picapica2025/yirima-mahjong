@@ -2,7 +2,7 @@ import { countsFor, isKokushi, type Player, type Tile } from "./riichi.ts";
 import type { Rules } from "./variants.ts";
 
 export type Pattern = {
-  special: "normal" | "pairs" | "orphans" | "four-red" | "seven-knitted" | "unconnected" | "knitted";
+  special: "normal" | "pairs" | "orphans" | "four-red" | "seven-knitted" | "unconnected" | "knitted" | "siete";
   pair: number;
   sequences: number[];
   triplets: number[];
@@ -94,6 +94,12 @@ function groupings(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boo
   const concealedTriplets = player.melds.filter(m => !m.open).map(m => m.tiles[0].type);
   const sequences = player.melds.filter(m => m.kind === "chi").map(m => Math.min(...m.tiles.map(t => t.type)));
   const base = { types, pair: -1, triplets, concealedTriplets, sequences, kans, twoSided: false, multiWait: false };
+  if(r.id==="filipino" && !player.melds.length) {
+    const odd=counts.flatMap((n,i)=>n%2?[i]:[]);
+    const triple=odd.length===1 && counts[odd[0]]===3;
+    const run=odd.length===3 && odd[0]%9<=6 && odd[1]===odd[0]+1 && odd[2]===odd[0]+2;
+    if(triple || run)result.push({...base,special:"siete"});
+  }
   if ((r.id === "red" || r.id==="beijing") && wild === 4) return [{ ...base, special:"four-red" }];
   if (r.pairs && !player.melds.length && hand.length === 14 && counts.filter(n => n % 2).length <= wild) {
     result.push({ ...base, special:"pairs" });
@@ -143,7 +149,7 @@ function groupings(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boo
 // Only evaluate alternate wins after a complete shape is found.
 export function patterns(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boolean) {
   const found = groupings(r, player, hand, win, tsumo, false);
-  if (found.length && ["taiwan", "mcr", "singapore"].includes(r.id)) {
+  if (found.length && ["taiwan", "mcr", "singapore","vintage"].includes(r.id)) {
     const before = hand.filter(t => t.id !== win.id);
     const multi = playableTypes(r).some(type => {
       if (type === win.type) return false;
