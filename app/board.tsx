@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RoomView } from "../lib/game";
-import type { Tile } from "../lib/riichi";
+import type { Tile, ResultWinner } from "../lib/riichi";
 import { editions, suits, tileText, units, winds } from "../lib/variants";
 import { Brand, RulesSummary, Notice } from "./hall";
 import { MeldView, TileFace, tileName } from "./tiles";
@@ -28,7 +28,7 @@ function Player({p,active}:{p:Seat;active:boolean}) {
     <span className="wind-badge">{p.wind}</span>
     <div><strong>{p.name}{p.bot && <small>電腦</small>}</strong>
       <span>{p.score.toLocaleString("zh-TW")} 點
-        {p.riichi && "・立直"}
+        {p.riichi && (p.doubleRiichi?"・雙立直":"・立直")}
         {p.knocked && (p.missed?"・停胡":"・敲聽")}
         {p.ready && "・已選"}
         {p.missingSuit!==undefined && "・缺"+suits[p.missingSuit]}
@@ -104,14 +104,42 @@ function Adjudication({room,send,busy,error,connection}:Props) {
   </section></div>;
 }
 
+function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
+  const r=room.rules;
+  const unit=r.manual?"四家確認":r.id==="riichi" && !w.fu?"役滿":r.id==="changsha" && !w.han?"小胡":
+    w.han+units(r)+(w.fu>0?" "+w.fu+"符":"");
+  const source=w.from===undefined?"自摸":room.players[w.from].name+(w.flowerWin?" 付花":" 放銃");
+  return <article>
+    <div className="win-title"><strong>{room.players[w.seat].name} · {unit}</strong><b>+{w.points.toLocaleString("zh-TW")} 點</b></div>
+    <p>{source}{w.tile?" "+tileName(w.tile):""}　{w.yaku.join("、")}</p>
+    {w.receipt && <p>{w.receipt}</p>}
+    {!!w.bonusTiles?.length && <div className="award-strip">
+      <b>{w.bonusLabel}</b>
+      {w.bonusTiles.map(t=><span key={t.id} className={w.bonusHits?.includes(t.id)?"hit":""}>
+        <TileFace compact tile={t}/></span>)}
+    </div>}
+    {w.payments && <div className="payments" aria-label="這次胡牌收付">
+      {w.payments.map((n,i)=>n>0?<span key={i}>
+        <span>{room.players[i].wind}家 {room.players[i].name}</span><b>付 {n.toLocaleString("zh-TW")}</b>
+      </span>:null)}
+      {!!w.sticks && <span><span>立直供託</span><b>{w.sticks.toLocaleString("zh-TW")}</b></span>}
+    </div>}
+    {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} compact/>)}</div>}
+    {!w.flowerWin && <Exposed p={room.players[w.seat]}/>}
+  </article>;
+}
+
 function Result({room,send,busy,error,connection}:Props) {
   const g=room.game!, result=g.result!;
   const end=room.status==="game-end", host=room.viewerSeat===room.hostSeat;
-  return <div className="veil"><section className="score-card" role="dialog" aria-modal="true" aria-label="結算">
+  const card=useRef<HTMLElement>(null);
+  useEffect(()=>{ card.current?.focus({preventScroll:true}); },[end]);
+  return <div className="veil"><section ref={card} tabIndex={-1} className="score-card" role="dialog" aria-modal="true" aria-label="結算">
     <div className="score-title"><span className="brand-seal">{result.kind==="draw"?"流":"和"}</span>
       <div><p>{room.rules.manual?"自由桌":editions[room.rules.id].label} / 第 {g.round+1} 局</p>
       <h2>{end?"全場結束":result.title}</h2></div></div>
     <p>{result.message}</p>
+    {!end && result.dealerContinues && <p>莊家繼續坐莊</p>}
     <div className="ranking">
       <div className="rank-labels"><span/><span>牌友</span><span>本局</span><span>總分</span></div>
       {[...room.players].sort((a,b)=>b.score-a.score).map((p,i)=>
@@ -121,18 +149,15 @@ function Result({room,send,busy,error,connection}:Props) {
         </div>)}
     </div>
     {!!result.winners.length && <details open={result.winners.length<=3}><summary>胡牌明細（{result.winners.length}）</summary>
-      {result.winners.map((w,i)=><article key={i}>
-        <b>{room.players[w.seat].name}　{result.manual?"四家確認":w.han+units(room.rules)}{w.fu>0?" "+w.fu+"符":""}　+{w.points.toLocaleString("zh-TW")} 點</b>
-        <p>{w.from!==undefined && room.players[w.from].name+" 放銃　"}{w.yaku.join("、")}</p>
-        {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} compact/>)}</div>}
-        <Exposed p={room.players[w.seat]}/>
-      </article>)}
+      {!!result.ura?.length && <div className="award-strip"><b>裏寶牌指示</b>
+        {result.ura.map(t=><TileFace key={t.id} compact tile={t}/>)}</div>}
+      {result.winners.map((w,i)=><ScoreDetail key={i} room={room} w={w}/>)}
     </details>}
-    {!!result.adjustments?.length && <details><summary>{room.rules.id==="vintage"?"三家牌值與差額":"槓分與流局結算"}</summary>
+    {!!result.adjustments?.length && <details><summary>{room.rules.id==="vintage"?"三家牌值與差額":"其他收付與結算紀錄"}</summary>
       {result.adjustments.map((item,i)=><p key={i}>{item}</p>)}</details>}
     <Notice error={error} connection={connection}/>
     <div className="entry-actions">
-      <button autoFocus className="primary-button" disabled={!host||busy}
+      <button className="primary-button" disabled={!host||busy}
         onClick={()=>send({type:end?"rematch":"next-round"})}>
         {host?(end?"原房再開一場":"下一局"):"等待房主"}
       </button>
@@ -206,6 +231,8 @@ export function Board(props:Props) {
           {!!g.doraIndicators.length &&
             <><small>{g.honba} 本場　供託 {g.riichiSticks}</small>
             <div className="dora-row"><small>寶牌指示</small>{g.doraIndicators.map(t=><TileFace tile={t} key={t.id} compact/>)}</div></>}
+          {r.id==="zhuanzhuan" && <small>另留六鳥</small>}
+          {["hefei","chifeng","pingdu"].includes(r.id) && <small>末四張自動分張</small>}
           {r.id==="taiwan" && <small>連莊 {g.honba} 次</small>}
           {g.indicator && <div className="dora-row"><small>翻牌</small><TileFace tile={g.indicator} compact/>
             <small>百搭</small><TileFace tile={{id:-1,type:r.joker}} compact/></div>}
@@ -228,6 +255,7 @@ export function Board(props:Props) {
           {!!recent.length && <span className="received-caption">換入 {hand.filter(t=>recent.includes(t.id)).map(tileName).join("、")}</span>}
           {g.phase==="claim" && g.claimDeadline && <Clock until={g.claimDeadline}/>}
         </div>
+        {room.handNote && <p className="hand-note">{room.handNote}</p>}
         <Exposed p={me}/>
         {!!path.length && <details className="path-hint">
           <summary>{path[0].line.name} · 還缺 {path[0].short} 張　看牌型建議</summary>

@@ -6,6 +6,21 @@ import { customChoices, deckSize, editions, preset, readRules, ruleIds, tileText
 import { TileFace } from "./tiles";
 import { lines } from "../lib/american";
 
+import { regions, localMatches } from "../lib/regions";
+
+function ruleFact(r:Rules){
+  if(r.manual)return "四人裁定";
+  if(r.id==="riichi")return "至少一役";
+  if(r.min)return r.min+units(r)+"起胡";
+  const gate:Partial<Record<RuleId,string>>={
+    hefei:"八枝起胡",pingdu:"同門八張",wuhu:"同門八支",shaanxi:"二五八硬將",
+    suzhou:"三摸四銃",nanjing:"開門看花",shenyang:"須開門",wuhan:"須開口",
+    shanghai:"先敲再胡",american:"按牌卡",shenzhen:"自摸或搶槓",guiyang:"平胡看豆",
+    changsha:"小胡二五八",battle:"換三張、定缺",river:"換三張、定缺",
+  };
+  return gate[r.id]??"依牌型胡牌";
+}
+
 export function Brand() {
   return <a className="brand" href="/" aria-label="返回麻將館">
     <span className="brand-seal">雀</span><strong>谐不压怔！一日麻！</strong>
@@ -25,7 +40,7 @@ export function RulesSummary({rules:r,full=false}:{rules:Rules;full?:boolean}) {
   const edition=editions[r.id];
   const notes=[
     r.cards+" 張手牌", deckSize(r)+" 張牌", r.id==="riichi" ? "東風戰" : r.rounds+" 局",
-    r.manual ? "四人裁定" : r.id==="riichi" ? "至少一役" : r.min ? r.min+units(r)+"起胡" : "成牌可胡",
+    ruleFact(r),
     r.selfDraw ? "只自摸" : r.multiRon ? "可多響" : "單響",
   ];
   const detail=r.manual ? <div className="rules-detail">
@@ -38,7 +53,7 @@ export function RulesSummary({rules:r,full=false}:{rules:Rules;full?:boolean}) {
       <h3>本館牌卡 · {lines.length} 種</h3>
       {lines.map(l=><p key={l.name}><b>{l.name} · {l.points} 分{l.closed?" · 門清":""}</b><br/>{l.text}</p>)}
     </div>}
-    {r.id !== "riichi" && <p>{r.id==="taiwan"?"流局連莊。":"每局輪莊。"}友局採本站列出的牌例，分數只作遊戲紀錄。</p>}
+    {r.id !== "riichi" && <p>{["taiwan","shaanxi","chifeng"].includes(r.id)?"莊胡或流局連莊。":["shenzhen","changsha","suzhou"].includes(r.id)?"胡家接莊，多響取近家，流局原莊。":"每局輪莊。"}友局採本站列出的牌例，分數只作遊戲紀錄。</p>}
   </div>;
   return <div className="rule-summary">
     <div className="facts">{notes.map(text=><span key={text}>{text}</span>)}</div>
@@ -112,6 +127,16 @@ export function Hall({name,onName,busy,error,options:r,change,create,ready}:Entr
     setFilter(editions[id].group);
   };
   const current=editions[r.id];
+  const [region,setRegion]=useState(Object.keys(regions)[0]);
+  const [keyword,setKeyword]=useState("");
+  const listed=filter==="地方"?localMatches(keyword,region):ruleIds.filter(id=>editions[id].group===filter);
+  const noChoices=filter==="地方" && !listed.length;
+  const local=(value:string,area=region)=>{
+    setRegion(area);
+    setKeyword(value);
+    const ids=localMatches(value,area);
+    if(ids.length && !ids.includes(r.id))select(ids[0]);
+  };
   return <main className="landing-shell">
     <header className="mast"><Brand/><div className="nav-actions">
       <span className="nav-note">免登入，連結入座</span>
@@ -138,26 +163,41 @@ export function Hall({name,onName,busy,error,options:r,change,create,ready}:Entr
           <div className="hall-tabs">
             {(["經典","地方","國際","自訂"] as const).map(group=>
               <button key={group} disabled={!ready} aria-pressed={filter===group}
-                onClick={()=>{if (filter!==group) select(ruleIds.find(id=>editions[id].group===group)!);}}>
+                onClick={()=>{if(filter===group)return; if(group==="地方")local("");else select(ruleIds.find(id=>editions[id].group===group)!);}}>
                 {group==="自訂"?"自訂房規":group+"玩法"}
               </button>)}
           </div>
+          {filter==="地方" && <div className="local-picker">
+            <div className="local-search">
+              <input aria-label="搜尋地方玩法" type="search" value={keyword} autoComplete="off" maxLength={24}
+                placeholder="找地名或玩法，例如貴陽、抓馬" onChange={e=>local(e.target.value)}/>
+              <span aria-live="polite">{keyword.trim()?listed.length:ruleIds.filter(id=>editions[id].group==="地方").length} 種</span>
+            </div>
+            {!keyword.trim()?<div className="region-choices" aria-label="地區">
+              {Object.keys(regions).map(area=><button key={area} aria-pressed={area===region}
+                onClick={()=>local("",area)}>{area}</button>)}
+            </div>:<div className="search-result">
+              <span>{noChoices?"沒有相符桌規，可試自訂房規。":"已搜尋所有地區"}</span>
+              <button onClick={()=>local("")}>清除搜尋</button>
+            </div>}
+          </div>}
           {filter==="自訂" ? <CustomRules options={r} change={change}/> :
-            <div className="rule-list">{ruleIds.filter(id=>editions[id].group===filter).map(id=>
+            <div className="rule-list">{listed.map(id=>
               <button className="edition" disabled={!ready} key={id} aria-pressed={r.id===id} onClick={()=>select(id)}>
                 <TileFace tile={{id:1,type:editions[id].sample[0]}}/>
                 <span><strong>{editions[id].label}</strong><small>{editions[id].brief}</small></span>
               </button>
             )}</div>}
         </section>
-        <section className="entry">
+        <section className="entry" hidden={noChoices}>
           <div className="selected-rule" aria-live="polite">
             <h2>{r.manual?"自由桌":current.label}</h2>
             <div className="sample" aria-hidden="true">{current.sample.slice(-3).map((type,i)=>
               <TileFace tile={{id:i,type,red:r.id==="riichi" && type===13}} key={i}/>
             )}</div>
           </div>
-          <RulesSummary rules={r}/>
+          {filter==="地方" && <p className="local-brief">{current.brief}</p>}
+          <RulesSummary key={r.id} rules={r}/>
           <form onSubmit={e=>{e.preventDefault();create(false);}}>
             <label htmlFor="host-name">你的暱稱</label>
             <input id="host-name" disabled={!ready} autoComplete="nickname" placeholder="和朋友打牌用的名字" maxLength={16} value={name} onChange={e=>onName(e.target.value)}/>

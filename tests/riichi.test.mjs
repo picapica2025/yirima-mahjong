@@ -5,6 +5,51 @@ import { applyAction, createLobby, GameError, isWinning, joinLobby, publicView }
 const waitingTypes = [2, 3, 5, 6, 7, 11, 12, 13, 23, 24, 25, 10, 10];
 const token = (seat) => `player-${seat}`;
 
+test("食替：一萬吃二三禁打一四；限制只適用於這次棄牌",()=>{
+  const {state,tiles,discard}=fixture();
+  const p=state.players[1];
+  p.hand=tiles([0,1,2,3,4,5,12,14,19,20,27,28,30]);
+  discard(0);
+  const list=()=>publicView(state,token(1)).availableActions;
+  const chi=list().find(a=>a.kind==="chi");
+  applyAction(state,token(1),chi);
+  const ids=list().find(a=>a.type==="discard").tileIds;
+  for(const t of p.hand){
+    assert.equal(ids.includes(t.id),t.type!==0 && t.type!==3);
+    if(!ids.includes(t.id))assert.throws(()=>applyAction(state,token(1),{type:"discard",tileId:t.id}),/食替/);
+  }
+  applyAction(state,token(1),{type:"discard",tileId:ids[0]});
+  assert.equal(state.game.noSwap,undefined);
+});
+test("赤五吃碰均可選用普通五；嵌張與邊界不禁另一門",()=>{
+  for(const kind of ["chi","pon"]){
+    const {state,tiles,discard}=fixture();
+    const p=state.players[1];
+    p.hand=tiles([4,4,4,6,2,3,9,13,17,21,24,26,27]);
+    p.hand[0].red=true;
+    discard(kind==="chi"?5:4);
+    const options=publicView(state,token(1)).availableActions.filter(a=>a.kind===kind && (kind==="pon"||a.label.includes("5·6·7")));
+    assert.equal(options.length,2);
+    const normal=options.find(a=>a.label.includes("普通五"));
+    assert.ok(options.some(a=>a.label.includes("赤五")));
+    applyAction(state,token(1),normal);
+    assert.ok(p.hand.some(t=>t.red));
+    assert.ok(!p.melds[0].tiles.some(t=>t.red));
+    assert.deepEqual(state.game.noSwap,[kind==="chi"?5:4]);
+  }
+  const {state,tiles,discard}=fixture();
+  state.players[1].hand=tiles([7,8,9,14,16,18,21,24,25,26,27,30,32]);
+  discard(6);
+  applyAction(state,token(1),publicView(state,token(1)).availableActions.find(a=>a.kind==="chi"));
+  assert.deepEqual(state.game.noSwap,[6]);
+});
+test("食替會令手中無牌可打時不提供該次鳴牌",()=>{
+  const {state,tiles,discard}=fixture();
+  state.players[1].hand=tiles([1,2,3,3]);
+  discard(0);
+  assert.equal(publicView(state,token(1)).availableActions.some(a=>a.kind==="chi"),false);
+});
+
 function fixture({ riichi = false, discards = [] } = {}) {
   const state = createLobby("TEST", "Player 0", token(0));
   for (let seat = 1; seat < 4; seat += 1) joinLobby(state, `Player ${seat}`, token(seat));
@@ -248,7 +293,7 @@ for (const [label, exhaust] of Object.entries(kanLimits)) {
     assert.equal(hasAnkan(setup.state, 31), false);
   });
 
-  test(`open kan is not offered with ${label}, while pon remains possible`, () => {
+  test(`open kan is not offered with ${label}; no pon on the final discard`, () => {
     const setup = fixture();
     const { state, tiles, discard } = setup;
     state.players[1].hand = tiles([4, 4, 4, 0, 8, 9, 17, 18, 26, 27, 28, 29, 30]);
@@ -256,7 +301,7 @@ for (const [label, exhaust] of Object.entries(kanLimits)) {
     discard(4);
     const options = publicView(state, token(1)).availableActions;
     assert.equal(options.some((action) => action.kind === "kan"), false);
-    assert.equal(options.some((action) => action.kind === "pon"), true);
+    assert.equal(options.some((action) => action.kind === "pon"), state.game.wall.length > 0);
     assertKanRejected(state, { type: "claim", kind: "kan" });
   });
 }

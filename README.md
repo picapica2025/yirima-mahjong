@@ -2,7 +2,7 @@
 
 杨振山快来，就等你来玩了！
 
-Fin 的四人麻將館 · 0.3.0 · 20 種預設
+Fin 的四人麻將館 · 0.4.0 · 32 種預設
 
 [線上牌桌](https://yique-mahjong-2026.ghwsocio918.chatgpt.site) · [怎麼開桌](docs/PLAY.md) · [各桌計分與例外](docs/RULES.md) · [更新說明](docs/RELEASE_NOTES.md)
 
@@ -13,7 +13,11 @@ Fin 的四人麻將館 · 0.3.0 · 20 種預設
 ## 想打哪一種？
 
 - 經典：日本立直、推倒胡、台灣十六張、香港三番、四川血戰、國標八分。
-- 地方：四川血流、廣東雞平胡、新加坡麻將、長沙二五八、杭州財神、紅中賴子、瀋陽開門、上海敲麻、北京翻混、武漢開口。
+- 地方：22 張牌桌，按區域找，也可輸入繁簡地名、別稱或玩法。
+  - 華東：合肥斬么九、蘇州花麻將、南京砸二、青島平度、蕪湖八支、上海敲麻、杭州財神。
+  - 北方：陝西硬將、赤峰飄胡、鄭州自摸、北京翻混、瀋陽開門。
+  - 中西部：貴陽捉雞、湖南轉轉、長沙二五八、四川血流、武漢開口、紅中賴子。
+  - 華南南洋：柳州十三幺、深圳抓馬、廣東雞平胡、新加坡麻將。
 - 國際：中庸麻將、美式牌卡、菲律賓十六張、中式古典。
 - 自訂房規：選 13 或 16 張、字牌、花牌、百搭、起胡、局數、吃碰等。預設由系統判胡計分。
 - 自由桌：在自訂房規中勾選。四位真人自行認定胡牌與每家的分數，報胡者亮牌、另外三家同意才計分。
@@ -37,7 +41,7 @@ npm run start:portable
 
 - `app/`：React 大廳、牌桌、房間 API；`lib/game.ts`：房規、席位、公開視圖和電腦輪轉。
 - `lib/riichi*.ts`：立直規則；`lib/table.ts`：其他牌桌。兩者共用實體牌與玩家結構。
-- `lib/variants.ts`、`patterns.ts`、`scoring.ts` 及地區計分模組：合法設定、拆牌和收付。
+- `lib/variants.ts` 設定牌組與房規，`regions.ts` 做地區搜尋，`patterns.ts` 拆牌，`scoring.ts` 和 `district.ts` 算牌值。`settlement.ts` 只在胡牌優先序確立後揭獎，另記槓分、退槓與轉移。
 - `portable/`：同一套 UI 和引擎的本機 HTTP 服務，房間逐次寫入檔案；`lib/rooms.ts`：線上資料庫版本檢查。
 - 建議驗證：`npm run check:types`、`npm run test:unit`、`npm run test:services`、`npm run build:portable`、`npm run test:portable`、`npm run build`。線上版使用 Vinext、Cloudflare Workers、D1 和專案的 Drizzle 遷移。
 - Windows 本機維護使用專案的資源預檢與隔離 QA；GitHub Actions 在乾淨 Linux 工作目錄建置。[發行流程](docs/PUBLISH_GITHUB.md)。

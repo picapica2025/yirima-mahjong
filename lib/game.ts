@@ -2,7 +2,8 @@ import * as riichi from "./riichi.ts";
 import { GameError, sortTiles, type RoomState, type Player } from "./riichi.ts";
 import { botMove } from "./bots.ts";
 import { actAtTable, tableChoices, type Action, type Choice } from "./table.ts";
-import { readRules, preset, winds, type Rules } from "./variants.ts";
+import { eightSuit, readRules, preset, suits, tileText, winds, type Rules } from "./variants.ts";
+import { suitSizes } from "./patterns.ts";
 
 export { GameError };
 export type { RoomState, Choice };
@@ -49,7 +50,7 @@ export function choices(s: RoomState, p: Player): Choice[] {
 
 function move(s: RoomState, p: Player, action: Action) {
   if (roomRules(s).id === "riichi") {
-    if (["missing","exchange","added","fill"].includes(action.type)) throw new GameError("立直桌不支援這個操作");
+    if (["missing","exchange","fill"].includes(action.type)) throw new GameError("立直桌不支援這個操作");
     riichi.applyAction(s,p.token,action as riichi.ClientAction);
   } else actAtTable(s,p,action);
 }
@@ -100,6 +101,26 @@ export function applyAction(s: RoomState, token: string, a: ClientAction) {
   return s;
 }
 
+// Visible to the seat itself only. No future draws, other hands or legal
+// responses of the other seats are used to produce these reminders.
+function handNote(p:Player,r:Rules){
+  const notes:string[]=[];
+  if(eightSuit(r)){
+    const sizes=suitSizes([...p.hand,...p.melds.flatMap(m=>m.tiles)].map(t=>t.type));
+    const most=Math.max(...sizes);
+    const main=suits.filter((_,i)=>sizes[i]===most).join("、");
+    notes.push((most?main+" "+most+" 張":"無數牌")+(most>=8?"，已滿八張":"，同門還差 "+(8-most)+" 張"));
+  }
+  if(r.id==="riichi"){
+    if(p.furitenUntilDraw)notes.push(p.riichi?"立直後過和，本局只能自摸":"同巡振聽，摸牌前不能榮和");
+    else if(riichi.discardFuriten(p))notes.push("捨牌振聽，目前只能自摸");
+  }
+  if(p.passedRon?.length)notes.push(p.passedRon.includes(-1)?"過胡，出牌後才可再接炮":
+    "過胡，摸碰槓前不能接 "+p.passedRon.map(tileText).join("、"));
+  if(p.passedValue!==undefined)notes.push("過胡，摸碰槓前只可接高於 "+p.passedValue+(r.id==="changsha"?" 項大胡":" 番")+" 的牌");
+  return notes.join(" · ") || undefined;
+}
+
 export function publicView(s: RoomState, token?: string) {
   const viewer = s.players.find(player => player.token === token && !player.bot);
   const r = roomRules(s), g = s.game;
@@ -109,11 +130,13 @@ export function publicView(s: RoomState, token?: string) {
   return {
     code:s.code, rules:r, status:s.status, hostSeat:s.hostSeat, viewerSeat:viewer?.seat ?? null,
     prompt:viewer ? decision(s) : undefined,
+    handNote:viewer && s.status==="playing" ? g?.current===viewer.seat && g.noSwap?.length ?
+      "禁止食替，本次不能打 "+g.noSwap.map(tileText).join("、") : handNote(viewer,r) : undefined,
     players:s.players.map(p => ({
       seat:p.seat, name:p.name, score:p.score, bot:p.bot, wind:winds[(p.seat-(g?.dealer ?? 0)+4)%4],
       hand:p.seat === viewer?.seat ? sortTiles(p.hand) : undefined, handCount:p.hand.length,
       received:p.seat===viewer?.seat ? p.received?.filter(id=>p.hand.some(t=>t.id===id)) : undefined,
-      melds:p.melds, discards:p.discards, flowers:p.flowers, riichi:p.riichi,
+      melds:p.melds, discards:p.discards, flowers:p.flowers, riichi:p.riichi, doubleRiichi:p.doubleRiichi,
       wins:p.wins, knocked:p.knocked, missed:p.missed, missingSuit:p.missingSuit, ready:setup ? Object.hasOwn(setup,p.seat) : undefined,
     })),
     game:g && {

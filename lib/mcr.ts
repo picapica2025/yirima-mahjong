@@ -108,7 +108,9 @@ export function mcrScore(shape: Pattern, player: Player, game: Game, tsumo: bool
   const concealed = shape.concealedTriplets.length;
   const hiddenKans = player.melds.filter(m => m.kind === "kan" && !m.open).length;
   const allOpen = !tsumo && open.length === 4;
-  const allEdges = normal && types.every(edge);
+  // This table allows tile-composition fans on seven pairs, including
+  // seven different honor pairs. Thirteen orphans never scores them twice.
+  const allEdges = (normal || special === "pairs") && types.every(edge);
   const allEven = normal && noHonors && numeric.every(t => rank(t) % 2 === 0);
   const allFive = normal && noHonors && rank(pair) === 5 && triplets.every(t => rank(t) === 5)
     && sequences.every(t => rank(t) >= 3 && rank(t) <= 5);

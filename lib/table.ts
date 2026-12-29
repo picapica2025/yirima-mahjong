@@ -1,6 +1,8 @@
 import { type Game, type RoomState, type Player, type Tile, type ClaimOption, type ClientAction,
   GameError, chiOptions, countsFor, randomInt, sortTiles } from "./riichi.ts";
-import { knockDiscards, playableTypes } from "./patterns.ts";
+import { knockDiscards, playableTypes, replacesTile } from "./patterns.ts";
+import { localDraw, localKong, transferKong, bonusPayment, settleChickens, explainPayment } from "./settlement.ts";
+import type {ResultWinner} from "./riichi.ts";
 import { payment, scoreWin } from "./scoring.ts";
 import { responsibleSeat } from "./zungjung.ts";
 import { settleOtherHands } from "./world.ts";
@@ -9,7 +11,7 @@ import { settleKong, settleWall, sichuanPayment } from "./sichuan.ts";
 import { sichuan, tileText, type Rules } from "./variants.ts";
 
 export type Action = ClientAction | { type:"exchange"; tileIds:number[] } |
-  { type:"missing"; suit:number } | { type:"added"; tileType:number } |
+  { type:"missing"; suit:number } |
   { type:"declare" } | { type:"agree" } | { type:"reject" } |
   { type:"redeem"; tileId:number; jokerId:number } |
   { type:"propose"; payments:number[]; reason:string; repeat:boolean } |
@@ -28,6 +30,7 @@ type Table = RoomState & { rules:Rules; game:Game };
 const suit = (t: Tile) => Math.floor(t.type / 9);
 const active = (s: Table, p: Player) => s.rules.id !== "battle" || !p.wins;
 const toGo = (s: Table) => Math.max(0, s.game.wall.length - s.rules.reserve);
+const splitEnd = (s:Table)=>["chifeng","hefei","pingdu"].includes(s.rules.id) && toGo(s)<=4;
 const order = (from: number) => [1,2,3].map(n => (from+n)%4);
 const drawn = (s: Table, p: Player) => p.hand.find(t => t.id === s.game.lastDrawnId);
 
@@ -47,6 +50,7 @@ function deckFor(r: Rules) {
   if(r.id==="american") {
     for(const type of [joker,flower])for(let i=0;i<8;i++)wall.push({id:wall.length,type});
   } else for (let i = 0; i < r.flowers; i++) wall.push({id:wall.length, type:34+i});
+  if(r.id==="suzhou")for(const type of [46,46,46,46,42,43,48,49])wall.push({id:wall.length,type});
   for (let i = wall.length - 1; i > 0; i--) {
     const j = randomInt(i+1);
     [wall[i], wall[j]] = [wall[j], wall[i]];
@@ -67,8 +71,8 @@ function deal(s: Table, p: Player, replacement = false) {
   updateVisible(s);
   g.afterFlower = false;
   while (toGo(s)) {
-    const tile = (replacement ? g.wall.pop() : g.wall.shift())!;
-    if (s.rules.id==="american" || tile.type < (s.rules.id==="filipino"?27:s.rules.id==="shanghai" ? 31 : 34)) {
+    const tile = (replacement ? g.wall.splice(g.wall.length-1-(s.rules.id==="zhuanzhuan"?6:0),1)[0] : g.wall.shift())!;
+    if (!replacesTile(s.rules,tile.type)) {
       p.hand.push(tile);
       g.lastDrawnId = tile.id;
       return tile;
@@ -88,6 +92,7 @@ export function startTable(state: RoomState, round: number, dealer: number, honb
     round, dealer, honba, riichiSticks:0, current:dealer, wall:deckFor(r), rinshan:[],
     doraIndicators:[], doraReserve:[], uraIndicators:[], phase:"discard", turn:0,
     claimOptions:{}, claimResponses:{}, wins:[], adjustments:[],
+    firstCycle:true,
     startScores:state.players.map(p => p.score),
     message:state.players[dealer].name+" 坐莊，請出牌",
   };
@@ -98,9 +103,11 @@ export function startTable(state: RoomState, round: number, dealer: number, honb
     p.received = undefined;
     p.knocked=undefined;
     p.missed=undefined;
+    p.passedRon=p.passedValue=undefined;
   }
   for (let i = 0; i < r.cards; i++) for (const p of s.players) deal(s, p);
   deal(s, s.players[dealer]);
+  if(taiwanFlowers(s))return state;
   if(r.id==="beijing" || r.id==="wuhan") {
     s.game.indicator=s.game.wall.pop()!;
     r.joker=jokerAfter(r.id,s.game.indicator.type);
@@ -183,7 +190,8 @@ function legalDiscards(s: Table, p: Player) {
 }
 
 function canKong(s: Table, p: Player, t: Tile) {
-  return !p.wins && !p.knocked && s.rules.pon && t.type !== s.rules.joker && suit(t) !== p.missingSuit && toGo(s) > 0;
+  return !p.wins && !p.knocked && !splitEnd(s) && (s.rules.pon || s.rules.id==="hefei")
+    && t.type !== s.rules.joker && suit(t) !== p.missingSuit && toGo(s) > 0;
 }
 
 function redeemChoices(s:Table,p:Player) {
@@ -252,16 +260,62 @@ function clearClaims(g: Game) {
   g.robKan = false;
 }
 
+function taiwanFlowers(s:Table) {
+  if(s.rules.id!=="taiwan")return false;
+  const winner=s.players.find(p=>(p.flowers?.length??0)>=7);
+  if(!winner)return false;
+  const eight=winner.flowers!.length===8;
+  const other=s.players.find(p=>p!==winner && p.flowers?.length);
+  if(!eight && !other)return false;
+  const payments=s.players.map(q=>payment(s.rules,s.game,8,winner.seat,q.seat,other?.seat));
+  const points=payments.reduce((a,b)=>a+b,0);
+  for(const p of s.players)p.score-=payments[p.seat];
+  winner.score+=points;
+  const entry:ResultWinner={seat:winner.seat,from:other?.seat,han:8,fu:0,points,payments,flowerWin:true,
+    yaku:[eight?"八仙過海 8台":"七搶一 8台"],bonusLabel:"八花齊",
+    bonusTiles:[...winner.flowers!,...(other?.flowers??[])],bonusHits:other?.flowers?.map(t=>t.id)??[]};
+  entry.receipt=explainPayment(s,entry);
+  s.game.wins!.push(entry);
+  finish(s,false);
+  const result=s.game.result!;
+  result.title=eight?"八仙過海":"七搶一";
+  s.game.message=result.message=winner.name+" "+result.title+"，"+(eight?"三家付款":other!.name+" 付一份");
+  return true;
+}
+
+// Every final tile is dealt only once. No discarding it back to the table,
+// and no declining the draw to gain a different seat in the final rotation.
+function splitDraws(s:Table,from:number){
+  const g=s.game;
+  g.lastSplit=true;
+  g.lastDiscard=undefined;
+  for(const seat of [...order(from),from]){
+    const p=s.players[seat];
+    if(!toGo(s))break;
+    g.current=seat;
+    p.passedRon=p.passedValue=undefined;
+    const tile=deal(s,p);
+    if(tile && scoreWin(s.rules,p,g,tile,true)){
+      g.adjustments!.push("末四張分張："+p.name+" 自摸 "+tileText(tile.type));
+      return win(s,[seat],tile);
+    }
+  }
+  g.adjustments!.push("末四張分張完畢，無人自摸");
+  finish(s,true);
+}
+
 function finish(s: Table, empty: boolean) {
   const g = s.game, wins = g.wins!;
   clearClaims(g);
+  if(empty && !wins.length)localDraw(s);
   if (empty && sichuan(s.rules)) {
     settleWall(s,(p,tile) => {
       const hand = scoreWin(s.rules,p,g,tile,false,true);
       return hand ? sichuanPayment(hand.han,false) : null;
     });
   }
-  const repeat = !!g.proposal?.repeat || (s.rules.id === "taiwan" && (!wins.length || wins.some(w => w.seat === g.dealer)));
+  const repeat = !!g.proposal?.repeat || (["taiwan","chifeng","shaanxi"].includes(s.rules.id)
+    && (!wins.length || wins.some(w => w.seat === g.dealer)));
   const last = !repeat && g.round + 1 >= s.rules.rounds;
   const title = !wins.length ? "流局" : sichuan(s.rules) ? (empty ? "牌牆已盡" : "三家已胡") :
     wins.length > 1 ? "一炮多響" : wins[0].from === undefined ? "自摸" : "胡牌";
@@ -283,6 +337,7 @@ function advance(s: Table, seat: number) {
   g.afterKan = g.afterFlower = false;
   g.lastDrawnId = undefined;
   if (!toGo(s)) return finish(s,true);
+  if (splitEnd(s)) return splitDraws(s,seat);
   g.current = order(seat).find(i => active(s,s.players[i])) ?? seat;
   g.phase = "draw";
   g.message = "輪到 " + s.players[g.current].name + " 摸牌";
@@ -299,20 +354,26 @@ function win(s: Table, seats: number[], tile: Tile, from?: number) {
       const seat=responsibleSeat(g,player.seat,tile.type,from);
       if(seat!==from)value.yaku.push(seat===undefined?"同巡均付":"同巡首打："+s.players[seat].name+" 負責");
     }
-    return {seat,fu:0,...value,points:0,from,tile,hand:sortTiles(tsumo ? player.hand : [...player.hand,tile])};
+    const entry:ResultWinner={seat,fu:0,han:value.han,yaku:value.yaku,points:0,from,tile,payments:[0,0,0,0],
+      hand:sortTiles(tsumo ? player.hand : [...player.hand,tile])};
+    return {entry,extra:value.dealerExtra};
   });
-  for (const w of results) {
+  if(sichuan(r) && from!==undefined)transferKong(s,from,winners);
+  for (const {entry:w,extra} of results) {
+    const adjust=bonusPayment(s,w);
     for (const payer of s.players) {
       if (!active(s,payer)) continue;
-      const amount = payment(r,g,w.han,w.seat,payer.seat,from);
+      const amount = adjust(payment(r,g,w.han,w.seat,payer.seat,from,extra),payer.seat);
+      w.payments![payer.seat]=amount;
       payer.score -= amount;
       w.points += amount;
     }
+    w.receipt=explainPayment(s,w,extra)||undefined;
     s.players[w.seat].score += w.points;
     if(r.id==="vintage")settleOtherHands(s.players,w.seat,g);
     g.wins!.push(w);
   }
-  for (const w of results) {
+  for (const {entry:w} of results) {
     const player = s.players[w.seat];
     player.wins = (player.wins ?? 0) + 1;
     if (tsumo && sichuan(r)) player.hand = player.hand.filter(t => t.id !== tile.id);
@@ -322,6 +383,7 @@ function win(s: Table, seats: number[], tile: Tile, from?: number) {
     p.hand = p.hand.filter(t => t.id !== tile.id);
     p.discards.push({tile});
   }
+  if(r.id==="guiyang")settleChickens(s,results[0].entry);
   if (!sichuan(r) || s.players.filter(p => active(s,p)).length <= 1) return finish(s,false);
   advance(s,winners.at(-1)!);
   if (s.status === "playing") g.message = winners.map(i => s.players[i].name).join("、") +
@@ -330,6 +392,10 @@ function win(s: Table, seats: number[], tile: Tile, from?: number) {
 
 function supplement(s: Table, p: Player, kind: "open"|"closed"|"added", from?: number) {
   const g = s.game;
+  g.firstCycle=false;
+  p.passedRon=p.passedValue=undefined;
+  g.lastKong={kind,owner:p.seat,from};
+  localKong(s,p,kind,from);
   if (sichuan(s.rules)) settleKong(s,p.seat,kind,from);
   if(s.rules.id==="filipino" && kind==="closed"){
     for(const q of s.players)q.score+=q===p?3:-1;
@@ -337,7 +403,9 @@ function supplement(s: Table, p: Player, kind: "open"|"closed"|"added", from?: n
   }
   g.afterKan = true;
   g.lastDiscard = undefined;
-  if (!deal(s,p,true)) return finish(s,true);
+  const tile=deal(s,p,true);
+  if(taiwanFlowers(s))return;
+  if (!tile) return finish(s,true);
   g.current = p.seat;
   g.phase = "discard";
   g.message = p.name + " 槓後補牌";
@@ -349,7 +417,7 @@ function completeAdded(s: Table, p: Player, tile: Tile) {
   meld.kind = "kan";
   meld.tiles.push(tile);
   clearClaims(s.game);
-  supplement(s,p,"added");
+  supplement(s,p,"added",meld.from);
 }
 
 function offer(s: Table, from: number, tile: Tile, rob = false) {
@@ -365,9 +433,9 @@ function offer(s: Table, from: number, tile: Tile, rob = false) {
     if (!r.manual && scoreWin(r,p,g,tile,false)) options.push({kind:"ron", label:rob ? "搶槓胡" : "胡牌", consumeIds:[]});
     if(r.id==="american" && toGo(s)) {
       options.push(...americanCalls(p,tile));
-    } else if (!rob && !p.wins && !p.knocked && toGo(s)) {
+    } else if (!rob && !p.wins && !p.knocked && toGo(s) && !splitEnd(s)) {
       const matching = p.hand.filter(t => t.type === tile.type).map(t => t.id);
-      if (matching.length === 3 && canKong(s,p,tile)) options.push({kind:"kan", label:"明槓", consumeIds:matching});
+      if (r.pon && matching.length === 3 && canKong(s,p,tile)) options.push({kind:"kan", label:"明槓", consumeIds:matching});
       if (matching.length >= 2 && r.pon) options.push({kind:"pon", label:"碰", consumeIds:matching.slice(0,2)});
       if (r.chi && seat === (from+1)%4) options.push(...chiOptions(p.hand.filter(t=>t.type!==r.joker),tile));
     }
@@ -387,8 +455,13 @@ function resolve(s: Table) {
   const g = s.game, {tile,from} = g.lastDiscard!;
   const bySeat = order(from);
   const winners = bySeat.filter(i => g.claimResponses[i]?.kind === "ron");
-  if(s.rules.id==="shanghai") for(const seat of bySeat) {
-    if(g.claimOptions[seat]?.some(c=>c.kind==="ron") && !winners.includes(seat)) s.players[seat].missed=true;
+  for(const seat of bySeat) {
+    if(!g.claimOptions[seat]?.some(c=>c.kind==="ron") || winners.includes(seat))continue;
+    const p=s.players[seat],id=s.rules.id;
+    if(id==="shanghai")p.missed=true;
+    if(id==="shaanxi")(p.passedRon??=[]).push(tile.type);
+    if(id==="pingdu" || id==="chifeng")p.passedRon=[-1];
+    if(id==="changsha" || sichuan(s.rules))p.passedValue=scoreWin(s.rules,p,g,tile,false)?.han;
   }
   if (winners.length) return win(s,winners,tile,from);
   if (g.robKan) return completeAdded(s,s.players[from],tile);
@@ -396,6 +469,9 @@ function resolve(s: Table) {
     bySeat.find(i => g.claimResponses[i]?.kind === "chi");
   if (seat === undefined) return advance(s,from);
   const p = s.players[seat], option = g.claimResponses[seat]!;
+  g.firstCycle=false;
+  if(s.rules.id==="shaanxi")p.passedRon=undefined;
+  p.passedValue=undefined;
   const ids = option.consumeIds;
   const tiles = sortTiles([...p.hand.filter(t => ids.includes(t.id)),tile]);
   p.hand = p.hand.filter(t => !ids.includes(t.id));
@@ -458,7 +534,7 @@ function adjudicate(s:Table,p:Player,a:Action) {
     winner.score+=points;
     const {tile,from,reason}=proposal;
     const hand=from===undefined ? winner.hand : [...winner.hand,tile!];
-    g.wins!.push({seat:winner.seat,han:0,fu:0,points,tile,from,hand:sortTiles(hand),yaku:[reason]});
+    g.wins!.push({seat:winner.seat,han:0,fu:0,points,tile,from,hand:sortTiles(hand),yaku:[reason],payments:proposal.payments});
     finish(s,false);
     g.proposal=undefined;
   }
@@ -486,7 +562,9 @@ export function actAtTable(state: RoomState, p: Player, a: Action) {
     } else {
       if (s.status !== "round-end") throw new GameError("本局尚未結束");
       const keep = g.result?.dealerContinues;
-      startTable(s,keep ? g.round : g.round+1,keep ? g.dealer : (g.dealer+1)%4,keep ? g.honba+1 : 0);
+      const takeSeat=["changsha","shenzhen","suzhou"].includes(s.rules.id);
+      const dealer=takeSeat?(g.wins?.[0]?.seat??g.dealer):keep?g.dealer:(g.dealer+1)%4;
+      startTable(s,keep ? g.round : g.round+1,dealer,dealer===g.dealer ? g.honba+1 : 0);
     }
     return;
   }
@@ -500,7 +578,11 @@ export function actAtTable(state: RoomState, p: Player, a: Action) {
   if (p.seat !== g.current) throw new GameError("還沒輪到你");
   if (g.phase === "draw" && a.type === "draw") {
     g.afterKan = false;
-    if (!deal(s,p)) return finish(s,true);
+    if(s.rules.id==="shaanxi")p.passedRon=undefined;
+    p.passedValue=undefined;
+    const tile=deal(s,p);
+    if(taiwanFlowers(s))return;
+    if (!tile) return finish(s,true);
     g.phase = "discard";
     g.message = p.name + (g.afterFlower ? " 已補花，請出牌" : " 摸牌，請出牌");
     return;
@@ -535,8 +617,15 @@ export function actAtTable(state: RoomState, p: Player, a: Action) {
   } else if(p.knocked && scoreWin(s.rules,p,g,tile,true)) p.missed=true;
   p.hand = p.hand.filter(t => t.id !== tile.id);
   p.received=undefined;
+  p.passedRon=undefined;
+  if(s.rules.id==="guiyang" && tile.type===18)g.firstChicken??={seat:p.seat,id:tile.id};
   p.discards.push({tile});
   g.turn++;
+  if(s.rules.id==="shenzhen" && g.firstCycle && g.turn===4 &&
+    s.players.every(q=>q.discards.length===1 && q.discards[0].tile.type===tile.type)){
+    for(const q of s.players)q.score+=q.seat===g.dealer?-3:1;
+    g.adjustments!.push("跟莊：首巡同打 "+tileText(tile.type)+"，莊家付三家各 1");
+  }
   if(s.rules.id==="zungjung")(g.sameTurn??=[]).push({seat:p.seat,type:tile.type});
   g.lastDrawnId = undefined;
   offer(s,p.seat,tile);

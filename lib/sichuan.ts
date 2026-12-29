@@ -1,5 +1,6 @@
 import type { Pattern } from "./patterns.ts";
 import type { Game, Player, RoomState, Tile } from "./riichi.ts";
+import { recordKong, refundKongs } from "./settlement.ts";
 
 const CAP = 4;
 const suit = (type: number) => Math.floor(type / 9);
@@ -44,6 +45,7 @@ export function sichuanScore(
     }
   }
   if (shape.types.every((type) => suit(type) === suit(shape.types[0]))) add("清一色", 2);
+  if (shape.types.every(t=>[1,4,7].includes(t%9))) add(shape.special==="pairs"?"將七對":"將對",2);
   const roots = counts.filter((count) => count === 4).length;
   if (roots) add(roots === 1 ? "根" : `根 × ${roots}`, roots);
   if (!han) add("平胡", 0);
@@ -55,6 +57,7 @@ export function sichuanScore(
     if (!game.wall.length) add(tsumo ? "海底撈月" : "海底炮");
     if (tsumo) add("自摸加底", 0);
   }
+  if(han>CAP)yaku.push("四番封頂");
   return { han: Math.min(han, CAP), yaku };
 }
 
@@ -83,6 +86,7 @@ export function settleKong(
   const payers = players.filter((player) => player !== owner && (kind !== "open" || player.seat === from));
   const label = { open: "直槓", closed: "暗槓", added: "補槓" }[kind];
   collect(state.game, owner, payers, kind === "added" ? 1 : 2, label);
+  recordKong(state.game,seat,state.players.map(p=>payers.includes(p)?kind==="added"?1:2:0));
 }
 
 export function settleWall(
@@ -112,7 +116,8 @@ export function settleWall(
     else if (!player.wins) notWaiting.push(player);
   }
 
-  // 本桌花豬只付封頂，不另付大叫；已結算的槓分不退。
+  // 退稅只回滾本人仍留存的槓款，呼叫轉移過的那筆不重退。
+  for(const p of [...pigs,...notWaiting])refundKongs(state,p.seat,"無叫退稅");
   for (const player of players) {
     if (!pigs.includes(player)) collect(game, player, pigs, sichuanPayment(CAP, false), "查花豬");
   }

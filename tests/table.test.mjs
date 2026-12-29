@@ -26,8 +26,15 @@ function conservation(s) {
   assert.equal(all.length,deckSize(s.rules),"lost tile");
   for (const p of s.players) {
     assert.ok(p.hand.every(t=>t.type<34 || (s.rules.id==="american" && [46,47].includes(t.type))));
-    assert.ok(p.flowers.every(t=>t.type>=(s.rules.id==="filipino"?27:s.rules.id==="shanghai"?31:34)));
+    const threshold=s.rules.id==="filipino"?27:["shanghai","nanjing","suzhou"].includes(s.rules.id)?31:34;
+    assert.ok(p.flowers.every(t=>t.type>=threshold));
+    if(s.rules.id!=="american")assert.ok(p.hand.every(t=>t.type<threshold));
     if(s.rules.id==="filipino")assert.ok(p.hand.every(t=>t.type<27));
+  }
+  for(const win of g.wins??[]){
+    assert.ok(win.payments.every(n=>Number.isSafeInteger(n)&&n>=0));
+    assert.equal(win.payments[win.seat],0);
+    assert.equal(win.payments.reduce((a,b)=>a+b,0),win.points);
   }
 }
 

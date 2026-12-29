@@ -1,8 +1,8 @@
 import { countsFor, isKokushi, type Player, type Tile } from "./riichi.ts";
-import type { Rules } from "./variants.ts";
+import { eightSuit, type Rules } from "./variants.ts";
 
 export type Pattern = {
-  special: "normal" | "pairs" | "orphans" | "four-red" | "seven-knitted" | "unconnected" | "knitted" | "siete";
+  special: "normal" | "pairs" | "orphans" | "four-red" | "seven-knitted" | "unconnected" | "knitted" | "siete" | "scattered" | "all-258";
   pair: number;
   sequences: number[];
   triplets: number[];
@@ -22,7 +22,20 @@ const knitted = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]
 export function playableTypes(r: Rules) {
   const types = Array.from({ length: r.honors === "all" ? 34 : 27 }, (_, i) => i);
   if (r.honors === "red") types.push(33);
+  if (r.id==="hefei") return types.filter(t=>t%9!==0 && t%9!==8);
   return types;
+}
+
+export function replacesTile(r:Rules,type:number) {
+  if(r.id==="american")return false;
+  if(r.id==="filipino")return type>=27;
+  return type>=(["shanghai","nanjing","suzhou"].includes(r.id)?31:34);
+}
+
+export function suitSizes(types:number[]) {
+  const sizes=[0,0,0];
+  for(const t of types)if(t>=0 && t<27)sizes[Math.floor(t/9)]++;
+  return sizes;
 }
 
 // Always take the lowest remaining natural tile. A joker can stand on either
@@ -86,6 +99,9 @@ function groupings(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boo
   const all = [...hand, ...player.melds.flatMap(m => m.tiles)];
   if (countsFor(all).some(n => n > 4)) return result;
   const types = all.map(t => t.type);
+  if(eightSuit(r) && Math.max(...suitSizes(types))<8) return result;
+  if(r.id==="hefei" && (types.some(t=>t>=27 || t%9===0 || t%9===8) || player.melds.some(m=>m.open)))return result;
+  if(["suzhou","nanjing"].includes(r.id) && types.some(t=>t>=31))return result;
   const counts = countsFor(hand);
   const wild = r.joker === -1 ? 0 : counts[r.joker];
   if (wild) counts[r.joker] = 0;
@@ -94,6 +110,10 @@ function groupings(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boo
   const concealedTriplets = player.melds.filter(m => !m.open).map(m => m.tiles[0].type);
   const sequences = player.melds.filter(m => m.kind === "chi").map(m => Math.min(...m.tiles.map(t => t.type)));
   const base = { types, pair: -1, triplets, concealedTriplets, sequences, kans, twoSided: false, multiWait: false };
+  if(r.id==="liuzhou" && !player.melds.length && new Set(types).size===14 && suitSizes(types).every(Boolean)
+    && types.every(t=>t>=27 || types.every(other=>Math.floor(t/9)!==Math.floor(other/9) || t===other || Math.abs(t-other)>=3)))
+    result.push({...base,special:"scattered"});
+  if(r.id==="changsha" && types.every(t=>t<27 && [1,4,7].includes(t%9))) result.push({...base,special:"all-258"});
   if(r.id==="filipino" && !player.melds.length) {
     const odd=counts.flatMap((n,i)=>n%2?[i]:[]);
     const triple=odd.length===1 && counts[odd[0]]===3;
@@ -149,10 +169,10 @@ function groupings(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boo
 // Only evaluate alternate wins after a complete shape is found.
 export function patterns(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boolean) {
   const found = groupings(r, player, hand, win, tsumo, false);
-  if (found.length && ["taiwan", "mcr", "singapore","vintage"].includes(r.id)) {
+  if (found.length && ["taiwan", "mcr", "singapore","vintage","nanjing","wuhu"].includes(r.id)) {
     const before = hand.filter(t => t.id !== win.id);
     const multi = playableTypes(r).some(type => {
-      if (type === win.type) return false;
+      if (type === win.type || replacesTile(r,type)) return false;
       const other = {id:-1, type};
       return groupings(r, player, [...before, other], other, tsumo, true).length > 0;
     });

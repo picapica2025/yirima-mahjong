@@ -112,6 +112,18 @@ test("七星不靠、全不靠與九張組合龍拆牌，不重計五門齊",()=
   assert.ok(tryHand([...knitted,1,2,3,12,12]).yaku.includes("平和 2分"));
   assert.ok(tryHand([...knitted,1,1,1,27,27]).yaku.includes("組合龍 12分"));
 });
+test("七對可兼計字一色、混幺九與清幺九，十三幺不得重複計分",()=>{
+  const pairs=(...ranks)=>tryHand(ranks.flatMap(t=>[t,t]));
+  assert.deepEqual(pairs(27,28,29,30,31,32,33),{han:88,yaku:["字一色 64分","七對 24分"]});
+  assert.deepEqual(pairs(0,8,9,17,18,26,27),{han:56,yaku:["混幺九 32分","七對 24分"]});
+  assert.deepEqual(pairs(0,0,8,9,17,18,26),{han:90,yaku:["清幺九 64分","七對 24分","四歸一 2分"]});
+  assert.deepEqual(tryHand([0,8,9,17,18,26,27,28,29,30,31,32,33,33]),{han:88,yaku:["十三幺 88分"]});
+});
+test("綠皮書口徑：門清七對自摸另計不求人；花分最後才加",()=>{
+  const types=[27,28,29,30,31,32,33].flatMap(t=>[t,t]);
+  assert.deepEqual(score({special:"pairs",types,win:33,tsumo:true,flowers:2}),
+    {han:94,yaku:["字一色 64分","七對 24分","不求人 4分","花牌×2 2分"]});
+});
 test("和絕張只按此前明示的三張算，搶槓不能重算",()=>{
   const hand=[...knitted,1,2,3,12,12];
   const visibleCounts=Array(34).fill(0);

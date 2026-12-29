@@ -58,6 +58,8 @@ export function scoreHand(p:Player,concealed:Tile[],game:Game,{tsumo}:{tsumo:boo
       const ronPung=wait==="triplet"&&!tsumo;
       const concealedSets=concealedKans+closedTriplets.length-Number(ronPung);
       const yakuman:string[]=[];
+      if(game.firstCycle && tsumo && !p.discards.length && !p.melds.length)
+        yakuman.push(p.seat===game.dealer?"天和":"地和");
       if(special==="orphans") yakuman.push("國士無雙");
       if(dragons===3) yakuman.push("大三元");
       if(windCount===4) yakuman.push("大四喜");
@@ -73,7 +75,7 @@ export function scoreHand(p:Player,concealed:Tile[],game:Game,{tsumo}:{tsumo:boo
       const yaku:string[]=[];
       let han=0;
       function add(name:string,n=1){han+=n;yaku.push(name);}
-      if(p.riichi) add("立直");
+      if(p.riichi) p.doubleRiichi?add("雙立直",2):add("立直");
       if(p.riichi && p.ippatsu) add("一發");
       if(menzen && tsumo) add("門前清自摸和");
       if(game.afterKan && tsumo) add("嶺上開花");

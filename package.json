@@ -1,6 +1,6 @@
 {
   "name": "yiri-mahjong",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -12,7 +12,7 @@
     "test:services": "node --experimental-strip-types --test --test-concurrency=1 tests/server.test.mjs tests/worker.test.mjs",
     "start": "vinext start",
     "test": "npm run build && npm run test:unit",
-    "test:unit": "node --experimental-strip-types --test --test-concurrency=1 tests/rendered-html.test.mjs tests/riichi.test.mjs tests/room-sync.test.mjs tests/room-client.test.mjs tests/coastal.test.mjs tests/mcr.test.mjs tests/sichuan.test.mjs tests/table.test.mjs",
+    "test:unit": "node --experimental-strip-types --test --test-concurrency=1 tests/rendered-html.test.mjs tests/riichi.test.mjs tests/room-sync.test.mjs tests/room-client.test.mjs tests/coastal.test.mjs tests/mcr.test.mjs tests/sichuan.test.mjs tests/table.test.mjs tests/district.test.mjs tests/payments.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
     "build:portable": "node scripts/build-portable.mjs",

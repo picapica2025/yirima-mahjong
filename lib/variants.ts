@@ -1,6 +1,8 @@
 // The client selects a preset. Only this allowlist can describe a server room.
 export type RuleId = "riichi" | "classic" | "hk" | "guangdong" | "taiwan" | "singapore" |
   "battle" | "river" | "mcr" | "changsha" | "hangzhou" | "red" | "shenyang" | "custom" |
+  "shaanxi" | "zhengzhou" | "pingdu" | "chifeng" | "hefei" | "wuhu" | "nanjing" | "suzhou" |
+  "zhuanzhuan" | "shenzhen" | "liuzhou" | "guiyang" |
   "shanghai" | "beijing" | "wuhan" | "zungjung" | "american" | "filipino" | "vintage";
 
 export type Rules = {
@@ -22,11 +24,13 @@ export type Rules = {
 };
 export const suits = ["萬", "筒", "索"];
 export const winds = ["東", "南", "西", "北"];
-export const honors = [...winds, "白", "發", "中", "春", "夏", "秋", "冬", "梅", "蘭", "菊", "竹", "貓", "鼠", "雞", "蜈", "百", "花"];
+export const honors = [...winds, "白", "發", "中", "春", "夏", "秋", "冬", "梅", "蘭", "菊", "竹", "貓", "鼠", "雞", "蜈", "百", "花", "財", "盆"];
 export const tileText = (type: number) => type < 27 ? (type % 9 + 1) + suits[Math.floor(type / 9)] : honors[type - 27];
-export const deckSize = (r: Rules) => r.id==="american"?152:108 + (r.honors === "all" ? 28 : r.honors === "red" ? 4 : 0) + r.flowers;
+export const deckSize = (r: Rules) => r.id==="american"||r.id==="suzhou"?152:r.id==="hefei"?84:108 + (r.honors === "all" ? 28 : r.honors === "red" ? 4 : 0) + r.flowers;
 export const sichuan = (r: Rules) => r.id === "battle" || r.id === "river";
-export const units = (r: Rules) => r.id === "taiwan" || r.id === "singapore" ? "台" : r.id === "mcr" ? "分" :
+export const eightSuit = (r: Rules) => ["hefei","pingdu","wuhu"].includes(r.id);
+export const units = (r: Rules) => r.id==="hefei"?"咀":r.id==="nanjing"||r.id==="suzhou"?"花":
+  r.id==="changsha"?"項大胡": ["shaanxi","zhengzhou","pingdu","chifeng","wuhu","zhuanzhuan","shenzhen","liuzhou","guiyang"].includes(r.id)?"分": r.id === "taiwan" || r.id === "singapore" ? "台" : r.id === "mcr" ? "分" :
   r.id==="filipino"?"倍":["zungjung","american","vintage"].includes(r.id) ? "分" : r.id==="shanghai" || r.id==="beijing" ? "點／份" : "番";
 export const baseRules: Rules = {
   id: "classic", cards: 13, honors: "all", flowers: 0, chi: true, pon: true,
@@ -43,15 +47,15 @@ type Edition = {
   sample: number[];
   options: Partial<Omit<Rules, "id">>;
 };
-const exchange = "每家暗選同門三張，全桌隨機同向交換。再選一門定缺，手中有缺門必須先打，不能用缺門碰槓或胡牌。";
-const battlePay = "底 1，四番封頂，自摸每家加 1。點槓付 2，暗槓各付 2，補槓各付 1。牌盡查花豬和聽牌，不退槓。";
+const exchange = "每家暗選同門三張，全桌隨機同向交換。再選一門定缺，缺門先打，不能用缺門碰槓或胡牌。過胡至自己摸碰槓前只可胡更高番。";
+const battlePay = "底 1，四番封頂，自摸每家加 1。點槓付 2，暗槓各付 2，補槓各付 1。槓後首打點炮，最近一筆槓分另轉給每位胡家。牌盡無叫退稅，再查花豬與大叫。";
 const sc = { honors: "none", chi: false, orphans: false } as const;
 const genericPay = "平胡底 1，門清、自摸各加一番，碰碰胡、七對各二番，混一色二番，清一色四番。每多一番翻倍，六番封頂。";
 export const editions: Record<RuleId, Edition> = {
   riichi: {
     label: "日本立直", group: "經典", brief: "東風戰，門清可立直，至少一役。",
-    guide: "有赤五、食斷、一發、振聽與多人榮和。寶牌不算役，立直付 1,000 點，之後只可摸切或合法暗槓。",
-    pay: "每人 25,000 點，按番符計分。東四局後換莊結束，莊家和牌或流局聽牌連莊。採常用役種，不含所有競賽役、特殊流局與加槓。",
+    guide: "有赤五、食斷、一發、振聽與多人榮和。吃碰可選赤五或普通五，禁止食替（同張及順子另一端）。寶牌不算役，立直付 1,000 點，之後只可摸切或合法暗槓。",
+    pay: "每人 25,000 點，按番符計分。東四換莊結束，終局供託由首名均分，餘點按起始座次。莊家和牌或流局聽牌連莊。流局加一本場；加槓可搶，暗槓只限國士搶槓。含雙立直、天和、地和。單倍役滿，無特殊途中流局。",
     sample: [0,1,2,13,27], options: {min: 1, reserve: 14},
   },
   classic: {
@@ -62,7 +66,7 @@ export const editions: Record<RuleId, Edition> = {
   taiwan: {
     label: "台灣十六張", group: "經典", brief: "五組一對，補八花，連莊加台。",
     guide: "莊家 17 張，其他人 16 張。留 16 張，無七對、十三么。零台可胡，胡牌優先取近家，莊胡或流局連莊。",
-    pay: "底 30，每台 10。莊家參與的每筆另計莊台與連莊台。門清自摸共三台，花槓取代正花。不另計七搶一、八仙過海。",
+    pay: "底 30，每台 10。莊家參與的每筆另計莊台與連莊台。門清自摸共三台，花槓取代正花。七搶一、八仙過海各八台，不疊其他牌型；前者單花者付，後者三家付。",
     sample: [34,35,36,37,27], options: {cards:16, flowers:8, pairs:false, orphans:false, multiRon:false, reserve:16},
   },
   hk: {
@@ -89,7 +93,7 @@ export const editions: Record<RuleId, Edition> = {
   },
   mcr: {
     label: "國標八分", group: "經典", brief: "八分起和，花分另計，可和組合龍。",
-    guide: "可吃碰槓，也支援十三幺、全不靠、七星不靠、組合龍。花牌不計入八分門檻。一炮取近家。友局版不作競賽裁判。",
+    guide: "可吃碰槓，支援十三幺、全不靠、七星不靠、組合龍。依世界麻將組織綠皮書計七對自摸加不求人 4 分、雙暗槓 8 分、明暗槓 6 分。本桌七對可兼計字一色與清混幺九；花不抵八分。單響取近家。",
     pay: "三家先各付 8 分。點和另由放銃者付番分，自摸各加番分。每四局換圈，共十六局。",
     sample: [1,10,19,28,29], options: {min:8, flowers:8, rounds:16, multiRon:false},
   },
@@ -101,8 +105,8 @@ export const editions: Record<RuleId, Edition> = {
   },
   changsha: {
     label: "長沙二五八", group: "地方", brief: "普通小胡要用二、五、八作將。",
-    guide: "只有萬筒索，可吃碰槓。清一色、碰碰胡和七對不受二五八將限制。不含起手獎勵與抓鳥。",
-    pay: "小胡 1 分，大胡每項加兩番，每番翻倍，六番封頂。點炮付一份，自摸每家付一份。",
+    guide: "只有萬筒索，可吃碰槓。清一色、碰碰胡、七對、將將胡、全求人不限將。莊家起手成牌算天胡，閒家接莊家首打算地胡，各一項大胡。過胡後要更高大胡，直到摸吃碰槓。無起手小胡，槓後補一張。",
+    pay: "小胡 1，涉莊 2；大胡每項 6，涉莊另加 1。翻兩鳥，從莊家起按點數輪數。鳥落胡家或付款方，該筆翻倍；小胡自摸在算鳥後每家再加 1。海底用胡張作鳥。",
     sample: [1,4,7,13,13], options: {honors:"none", orphans:false},
   },
   hangzhou: {
@@ -164,6 +168,78 @@ export const editions: Record<RuleId, Edition> = {
     guide:"留 14 張，八花，東圈四局。和牌底 10，另按刻、槓、字對、花牌與和法加底再翻倍。無七對，十三么、字一色、四喜等限 500 分。友局不計報聽。",
     pay:"三家付胡家手牌值，放銃不另罰。未胡者按各自已成的刻槓、字對和花牌兩兩補差額，涉及莊家的每筆加倍。詳細分項在結算頁。",
     sample:[27,27,27,38,34], options:{flowers:8,reserve:14,pairs:false,multiRon:false},
+  },
+  shaanxi: {
+    label:"陝西硬將", group:"地方", brief:"二五八硬將，莊家收付翻倍。",
+    guide:"萬筒索，不吃，可碰槓。只收四組一對，任何牌型都必須以二、五、八作將。過胡同張須等自己摸、碰或槓。炮子固定零，不帶風或賴子。",
+    pay:"點炮獨付 1，自摸各付 2，涉及莊家的胡分翻倍。直槓供牌者付 1，補槓各 1，暗槓各 2；槓分不翻倍，流局保留。",
+    sample:[1,4,7,16,16],options:{...sc,pairs:false,multiRon:false},
+  },
+  zhengzhou: {
+    label:"鄭州自摸",group:"地方",brief:"不帶混，不接炮，七對自摸翻倍。",
+    guide:"無字牌，不吃，可碰槓。四組一對或門清七對，只能自摸，不搶槓。選零跑、無混、不加莊，開七對加倍。",
+    pay:"自摸各付 2，七對各 4。直槓向供牌者收 1，補槓向原被碰者收 1，暗槓向三家各收 2。流局退槓。",
+    sample:[21,12,12,22,22],options:{...sc,selfDraw:true,multiRon:false},
+  },
+  pingdu: {
+    label:"青島平度",group:"地方",brief:"同門滿八張，只有胡家收槓分。",
+    guide:"含字不吃，數牌同一門至少八張，含副露及槓的實張。無混、不扣聽，過胡到自己打牌後解除。末四張依序自摸，不出牌、不開槓。",
+    pay:"平胡 1，碰碰胡、清一色、七對 2，豪七 4，雙豪七 8，取高。一條龍、手把一、槓開各翻倍，再加明槓 1、暗槓 2。點炮獨付，自摸各付。",
+    sample:[13,10,11,12,13],options:{chi:false,orphans:false,multiRon:false},
+  },
+  chifeng:{
+    label:"赤峰飄胡",group:"地方",brief:"點炮包三家，末四張只自摸。",
+    guide:"含字不吃，開飄胡、關清一色翻倍。過胡後須等自己打牌才能再接炮。餘十八張開始分張，四家依序各摸一次，只可自摸，尾留十四張。",
+    pay:"平胡 1，飄胡 2，七對 4，豪七 8，雙豪七 16，十三幺 8。槓開、槓炮翻倍。自摸各付雙份；點炮者自己的份翻倍並包另兩家。涉莊的胡分逐筆翻倍。明槓各 1、暗槓各 2，流局退槓。",
+    sample:[28,31,31,31,28],options:{chi:false,multiRon:false,reserve:14},
+  },
+  hefei:{
+    label:"合肥斬么九",group:"地方",brief:"只用二至八，八枝起胡，可暗槓。",
+    guide:"全桌 84 張，只可暗槓或胡牌。四組一對或七對，同門至少八張。最後四張每家一摸，只自摸不出牌。四人輪莊，不加連莊咀。",
+    pay:"底 15 咀，加超八枝張數、缺門 2、暗刻每組 1、會、活、雙龍子等。七對 10，豪七 50，雙豪七、清一色各 100。海底加 15，槓開翻倍。點炮獨付，自摸各付。",
+    sample:[3,1,2,3,7],options:{...sc,pon:false,multiRon:false},
+  },
+  wuhu:{
+    label:"蕪湖八支",group:"地方",brief:"紅中不是百搭，壓檔按點數加支。",
+    guide:"數牌加四紅中，不能吃。四組一對，至少八張同門數牌。壓檔須只聽順子中間一張。筒萬索按實際張數計支。無報警、包牌。",
+    pay:"底番：平胡 4、壓檔 6、自摸 8、自摸壓檔 10。最多門張數加壓檔點數為支番，接炮減半進位。涉莊再加底番；另計嘴子、交牌、明暗槓，搶槓三倍。點炮獨付，自摸各付。",
+    sample:[33,3,4,5,33],options:{...sc,honors:"red",pairs:false,multiRon:false},
+  },
+  nanjing:{
+    label:"南京砸二",group:"地方",brief:"跑二十，三元補花，開門小胡四硬花。",
+    guide:"不吃，三元與八花共二十硬花，亮出補摸。開門小胡至少四硬花，軟花不能抵。門清或大胡可無硬花。採砸二跑二十，不打比下胡、罰花。",
+    pay:"底 20，每花 2。門清加 20，混一色、對對胡各 40，清一色 60，七對加 80 起不計門清。莊家起手天胡 320、接莊首打地胡 280，兩者獨計。銃家獨付，自摸各付。搶槓及明槓開花包三份；明槓供牌者付 6，暗槓各 3。",
+    sample:[32,35,27,27,33],options:{flowers:8,chi:false,orphans:false,multiRon:false},
+  },
+  suzhou:{
+    label:"蘇州花麻將",group:"地方",brief:"二十八花，三花自摸、四花接銃。",
+    guide:"萬筒索及四風入手。三元、四張百搭、八花與鼠財貓盆共二十八花，全補摸。不吃，門清不限花，開門三花自摸或四花點胡。無硬花、風刻及槓時，即使碰過數牌也算大門清，加 10。",
+    pay:"成牌 5 加花，混一色、對對、槓花開各 5，清一色 10。七對加 15 且硬花加倍，不重計小門清。點炮獨付，自摸各付，直槓開花由供牌者包三份。無豹子、滴零。",
+    sample:[48,43,46,42,49],options:{flowers:8,chi:false,orphans:false,multiRon:false},
+  },
+  zhuanzhuan:{
+    label:"湖南轉轉",group:"地方",brief:"留尾六鳥，一五九中鳥，全空也得分。",
+    guide:"只有數牌，可碰槓不可吃。四組一對，任意將，不分大小胡。牌尾六張固定保留作鳥。點炮或搶補槓由一人付，自摸各付。",
+    pay:"底 1，自摸 2 且每槓再加 1。六鳥中一、五、九每張加 1；全不中反加 6，全中加 12。鳥分加在每一筆，不另外翻倍。",
+    sample:[0,4,8,13,26],options:{...sc,reserve:6,pairs:false},
+  },
+  shenzhen:{
+    label:"深圳抓馬",group:"地方",brief:"廣東推倒胡，胡後抓兩馬。",
+    guide:"含字不吃，可碰槓。四組一對或七對，只能自摸或搶補槓。翻餘牌前兩張，東家中一五九東，南家二六南中，西家三七西發，北家四八北白。",
+    pay:"每家付 2，每中一馬另加 2。搶槓由補槓者包三份，直槓開花由供槓者包三份。直槓供牌者付 3、補槓各 1、暗槓各 2，流局退槓。首巡無碰槓且四家打同牌，跟莊：莊付三家各 1。",
+    sample:[27,4,33,7,31],options:{chi:false,orphans:false,multiRon:false},
+  },
+  liuzhou:{
+    label:"柳州十三幺",group:"地方",brief:"同門相隔三以上，七字齊為七星爛。",
+    guide:"含字，吃上家、碰槓皆可。可胡四組一對、七對，或無副露的散牌十三幺：三門皆有，同門相隔至少三，字牌不重。集齊七字為七星爛。",
+    pay:"平和點胡 5，莊胡 7；自摸每家 2、涉莊 4。散牌點胡 8，莊胡 10；自摸 3、涉莊 5。七星、七對、碰碰、清一色點 35 摸 15；清碰、清七對、字一色再倍。槓開、槓炮、搶槓翻倍。",
+    sample:[28,0,3,7,32],options:{orphans:false,multiRon:false},
+  },
+  guiyang:{
+    label:"貴陽捉雞",group:"地方",brief:"有豆可接平胡，胡後翻雞，全桌結雞。",
+    guide:"只有數牌，不吃。平胡無豆須自摸，已槓、大牌、熱炮或搶補槓可點胡。胡後翻餘牆首張，同門下一張與一索是雞。手牌、副露、未被取走的捨牌都計，翻九索時一索算雙。",
+    pay:"平胡 1、大對 5、七對 7、龍七或清一色 10、清大對 15、清七對 17、清龍七 20。自摸各付，點炮獨付，搶槓包三份。每雞另收三家各 1。直槓供牌者付 1，暗槓各 2、補槓各 3。熱炮燒豆和雞。",
+    sample:[18,8,0,18,18],options:{...sc,multiRon:false},
   },
   custom: {
     label: "自訂房規", group: "自訂", brief: "按你們習慣的牌組、吃碰與起胡番數開桌。",

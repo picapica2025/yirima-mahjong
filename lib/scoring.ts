@@ -7,8 +7,9 @@ import { classicalScore, filipinoScore } from "./world.ts";
 import { explosivePair, patterns, type Pattern } from "./patterns.ts";
 import type { Game, Player, Tile } from "./riichi.ts";
 import type { Rules } from "./variants.ts";
+import { districtScore, type HandValue } from "./district.ts";
 
-type Score = { han: number; yaku: string[] };
+type Score = HandValue;
 
 function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boolean, theoretical: boolean): Score | null {
   switch (r.id) {
@@ -84,12 +85,21 @@ function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boole
       if (pung) add("碰碰胡");
       if (tsumo) add("自摸");
       break;
-    case "changsha":
-      if (pure) add("清一色", 2);
-      if (pung) add("碰碰胡", 2);
-      if (pairs) add("七對", 2);
-      if (!han && ![1,4,7].includes(s.pair % 9)) return null;
-      break;
+    case "changsha": {
+      const all258=s.types.every(t=>[1,4,7].includes(t%9));
+      if (pure) yaku.push("清一色");
+      if (pung) yaku.push("碰碰胡");
+      if (pairs) yaku.push("七巧對");
+      if (all258) yaku.push("將將胡");
+      if(p.melds.filter(m=>m.open).length===4)yaku.push("全求人");
+      if(g.firstCycle && g.turn===0 && tsumo && p.seat===g.dealer)yaku.push("天胡");
+      if(g.firstCycle && g.turn===1 && !tsumo && g.lastDiscard?.from===g.dealer)yaku.push("地胡");
+      if (!yaku.length && ![1,4,7].includes(s.pair % 9)) return null;
+      if(g.robKan&&!tsumo)yaku.push("搶槓胡");
+      else if(g.afterKan)yaku.push(tsumo?"槓上開花":"槓上炮");
+      else if(!g.wall.length)yaku.push(tsumo?"海底撈月":"海底炮");
+      return {han:yaku.length,yaku:yaku.length?yaku:["二五八將小胡"]};
+    }
     case "classic": case "custom":
       if (s.special === "orphans") add("十三么", 6);
       if (pairs) add("七對", 2);
@@ -101,14 +111,14 @@ function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boole
       if (han < r.min) return null;
       if (p.flowers?.length) add("花牌", p.flowers.length);
       break;
-    default: return null;
+    default: return districtScore(r.id,s,p,g,win,tsumo);
   }
   if (!han) yaku.push("平胡");
   if (han > 6) yaku.push("六番封頂");
   return {han:Math.min(han, 6), yaku};
 }
 
-export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean, theoretical = false) {
+export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean, theoretical = false):Score|null {
   if (r.id==="american") return americanScore(p,win,tsumo);
   if (!tsumo && (r.selfDraw || win.type === r.joker)) return null;
   const hand = tsumo ? p.hand : [...p.hand, win];
@@ -119,12 +129,36 @@ export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean
     const candidate = score(r, p, g, shape, win, tsumo, theoretical);
     if (candidate && (!best || candidate.han > best.han)) best = candidate;
   }
+  if(!theoretical && !tsumo && (p.passedRon?.includes(win.type) || p.passedRon?.includes(-1) ||
+    (p.passedValue!==undefined && best && best.han<=p.passedValue)))return null;
   return best;
 }
 
-export function payment(r: Rules, g: Game, han: number, winner: number, payer: number, from?: number) {
+export function payment(r: Rules, g: Game, han: number, winner: number, payer: number, from?: number, extra=0) {
   if (winner === payer) return 0;
+  const dealer=winner===g.dealer || payer===g.dealer;
+  const self=from===undefined;
+  const owes=self || from===payer;
   switch (r.id) {
+    case "changsha": return owes ? han ? han*6+Number(dealer) : 1+Number(dealer) : 0;
+    case "shaanxi":return owes ? han*(dealer?2:1):0;
+    case "chifeng":{
+      if(!owes)return 0;
+      if(self)return han*(dealer?4:2);
+      const others=winner===g.dealer?6:4;
+      return han*(others+(dealer?2:1));
+    }
+    case "liuzhou":return owes?han+(winner===g.dealer || (self && dealer)?extra:0):0;
+    case "wuhu":return owes?han+(dealer?extra:0):0;
+    case "shenzhen":case "nanjing":case "suzhou":case "guiyang":{
+      if(!self && g.robKan && r.id!=="suzhou")return owes?3*han:0;
+      const last=g.lastKong;
+      if(self && g.afterKan && last?.owner===winner && last.from!==undefined &&
+        (last.kind==="open" && r.id!=="guiyang" || last.kind==="added" && r.id==="nanjing"))
+        return payer===last.from?3*han:0;
+      return owes?han:0;
+    }
+    case "zhengzhou":case "pingdu":case "hefei":case "zhuanzhuan":return owes?han:0;
     case "filipino": case "american": return from===undefined || payer===from ? han*2 : han;
     case "vintage": return winner===g.dealer || payer===g.dealer ? han*2 : han;
     case "hk": case "taiwan": case "singapore": case "guangdong":

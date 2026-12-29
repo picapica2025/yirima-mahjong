@@ -1,7 +1,8 @@
 import type { Game, Player, Tile } from "./riichi.ts";
 import { countsFor } from "./riichi.ts";
 import type { Action, Choice } from "./table.ts";
-import type { Rules } from "./variants.ts";
+import { eightSuit, type Rules } from "./variants.ts";
+import { suitSizes } from "./patterns.ts";
 import { cardPaths, joker } from "./american.ts";
 
 // The bot only receives its own hand, legal options and public table facts.
@@ -30,6 +31,12 @@ export function botMove(p: Player, r: Rules, turn: Pick<Game,"lastDrawnId"|"turn
   }
   const suit = (t: Tile) => Math.floor(t.type/9);
   const counts = countsFor(p.hand);
+  const allTiles = eightSuit(r) ? suitSizes([...p.hand,...p.melds.flatMap(m=>m.tiles)].map(t=>t.type)) : [];
+  const largest = Math.max(...allTiles);
+  const target = allTiles.indexOf(largest);
+  const needsEyes = ["changsha","wuhan","shaanxi"].includes(r.id);
+  const eyes = (type:number)=>type<27 && [1,4,7].includes(type%9);
+  const pairs = counts.filter((number,t)=>number>=2 && eyes(t)).length;
   const affinity = (t: Tile) => {
     if (t.type === r.joker) return 100;
     const same = counts[t.type];
@@ -39,7 +46,11 @@ export function botMove(p: Player, r: Rules, turn: Pick<Game,"lastDrawnId"|"turn
       for (const delta of [-2,-1,1,2]) {
         if (rank+delta >= 0 && rank+delta <= 8 && counts[t.type+delta]) value += Math.abs(delta) === 1 ? 3 : 1;
       }
-      if (r.id === "changsha" && [1,4,7].includes(rank) && same > 1) value += 2;
+      if (needsEyes && eyes(t.type)) {
+        if (same===2 && pairs===1) value+=r.id==="shaanxi"?10:3;
+        if (same===1 && !pairs) value+=2;
+      }
+      if (target===suit(t) && largest<=8) value+=largest===8?8:5;
     }
     return value + Number(!!t.red)*4;
   };
@@ -55,6 +66,14 @@ export function botMove(p: Player, r: Rules, turn: Pick<Game,"lastDrawnId"|"turn
   if (first.type === "draw") return {type:"draw"};
   if (first.type === "claim") {
     const win = actions.find(c => c.kind === "ron");
+    const offered=turn.lastDiscard?.tile;
+    if (!win && offered) {
+      // Do not lock away the only hard eyes, or leave too few concealed
+      // slots to reach eight cards in the intended suit.
+      if (r.id==="shaanxi" && eyes(offered.type) && pairs===1) return {type:"pass"};
+      if (target>=0 && suit(offered)!==target &&
+        p.melds.some(m=>suit(m.tiles[0])!==target) && largest<8) return {type:"pass"};
+    }
     const pung = actions.find(c => c.kind === "kan") ?? actions.find(c => c.kind === "pon");
     const call = win ?? (r.id === "riichi" ? null : pung ?? actions.find(c => c.kind === "chi" && (!p.melds.length || r.id === "shenyang")));
     return call?.kind ? {type:"claim",kind:call.kind,consumeIds:call.consumeIds} : {type:"pass"};

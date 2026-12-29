@@ -7,7 +7,7 @@ const spots = [
   [0,2,3,5,6,8], [0,1,2,3,5,6,8], [0,1,2,3,5,6,7,8], [0,1,2,3,4,5,6,7,8],
 ];
 
-export const tileName = (t:Tile) => (t.red ? "赤" : "") + (t.type === 45 ? "蜈蚣" : tileText(t.type));
+export const tileName = (t:Tile) => (t.red ? "赤" : "") + (({45:"蜈蚣",46:"百搭",48:"財神",49:"聚寶盆"} as Record<number,string>)[t.type] ?? tileText(t.type));
 
 export function TileFace({tile, selected, compact, wildcard}:{
   tile:Tile; selected?:boolean; compact?:boolean; wildcard?:boolean;
@@ -26,7 +26,7 @@ export function TileFace({tile, selected, compact, wildcard}:{
             style={{gridArea:(1+Math.floor(pos/3))+" / "+(1+pos%3)}}/>
         )}</span>
         <strong className="suit-label">{kind==="pin" ? "筒" : "索"}</strong>
-      </> : <><b>{honors[t-27]}</b>{t>=34 && <small>{t===46?"搭":t===47?"✿":t>=42 ? "獸" : (t-34)%4+1}</small>}</>}
+      </> : <><b>{honors[t-27]}</b>{t>=34 && <small>{t===46?"搭":t===47?"✿":t===48?"神":t===49?"寶":t>=42 ? "獸" : (t-34)%4+1}</small>}</>}
     {wildcard && t!==46 && <i className="wild-mark">百</i>}
   </span>;
 }
