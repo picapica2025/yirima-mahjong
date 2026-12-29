@@ -50,6 +50,10 @@ export function RulesSummary({rules:r,full=false}:{rules:Rules;full?:boolean}) {
   </div> : <div className="rules-detail">
     <p>{edition.guide}</p>
     <p>{edition.pay}</p>
+    {r.id==="riichi" && <>
+      <p>未鳴首巡可選九種九牌。四風連打、四家立直、多人四槓後打出的牌，無人榮和才流局。途中流局連莊、留供託、不收未聽罰符。</p>
+      <p>荒牌時門清、只打么九且沒被鳴，按流局滿貫自摸。可多家成立，供託歸莊起首位。大三元或大四喜全明，由最後供牌家包牌：自摸獨付；榮和與放銃家平分，放銃家另付本場。</p>
+    </>}
     {r.id==="american" && <div className="card-lines">
       <h3>本館牌卡 · {lines.length} 種</h3>
       {lines.map(l=><p key={l.name}><b>{l.name} · {l.points} 分{l.closed?" · 門清":""}</b><br/>{l.text}</p>)}

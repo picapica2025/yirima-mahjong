@@ -278,6 +278,8 @@ html[data-portable] .downloads {display:none}
 .action-bar>span {color:var(--muted)}
 .action-bar button {min-width:90px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .veil,.table-dialog::backdrop {background:rgba(7,24,19,.71)}
+html:has(.game-shell .veil) {overflow:hidden}
+.game-shell:has(.veil) {overflow:clip}
 .veil {position:fixed;inset:0;display:grid;place-items:center;padding:12px;z-index:3}
 .score-card,.table-dialog {width:min(510px,100%);max-height:90dvh;overflow:auto;color:var(--ink);overscroll-behavior:contain}
 .table-dialog {margin:auto;width:min(620px,calc(100% - 24px))}
@@ -307,7 +309,7 @@ html[data-portable] .downloads {display:none}
 .ledger-grid b {color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ledger-row .payments {margin-block:10px 0}
 .veil {grid-template-columns:minmax(0,1fr)}
-.score-card {min-width:0}
+.score-card {min-width:0;scrollbar-gutter:stable}
 .score-card article p,.score-card details p,.table-dialog>p {font-size:.94rem;line-height:1.7;color:var(--muted)}
 .score-card .entry-actions {margin-bottom:4px}
 .ranking {border-block:1px solid var(--line);padding:9px 0;margin:14px 0}

@@ -170,7 +170,7 @@ export function publicView(s: RoomState, token?: string) {
       wins:!revealed && g.wins?.length ? g.wins.map(({seat,points,tile,from}) => ({seat,points,tile,from})) : undefined,
       result:revealed && result ? {...result, winners:result.winners.map(w => ({
         ...w, hand:viewer ? w.hand : undefined,
-      }))} : undefined,
+      })), shownHands:viewer?result.showSeats?.map(seat=>({seat,hand:sortTiles(s.players[seat].hand)})):undefined} : undefined,
     },
     availableActions:viewer ? choices(s,viewer) : [],
   };

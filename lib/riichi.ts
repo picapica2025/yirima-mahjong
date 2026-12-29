@@ -55,6 +55,7 @@ export type ResultWinner = {
   breakdown?: string[];
   flowerWin?: boolean;
   goldWin?: boolean;
+  nagashi?: boolean;
 };
 export type RoundResult = {
   kind: "ron" | "tsumo" | "draw";
@@ -62,6 +63,7 @@ export type RoundResult = {
   message: string;
   winners: ResultWinner[];
   tenpaiSeats?: number[];
+  showSeats?: number[];
   dealerContinues: boolean;
   deltas?: number[];
   adjustments?: string[];
@@ -109,6 +111,8 @@ export type Game = {
   grabGold?: boolean;
   noSwap?: number[];
   firstCycle?: boolean;
+  riichiExtras?: boolean;
+  abortReason?: string;
   declaredSeat?: number;
   lastKong?: {kind:"open"|"added"|"closed"; owner:number; from?:number};
   kongLedger?: {owner:number; payments:number[]; moved?:boolean; refunded?:boolean}[];
@@ -139,6 +143,7 @@ export type ClientAction =
   | { type: "claim"; kind: ClaimOption["kind"]; consumeIds?: number[] }
   | { type: "pass" }
   | { type: "tsumo" }
+  | { type: "nine" }
   | { type: "ankan"; tileType: number }
   | { type: "added"; tileType: number }
   | { type: "next-round" }
@@ -361,7 +366,7 @@ function claimOptionsFor(state: RoomState, from: number, tile: Tile) {
     ) {
       playerOptions.push({ kind: "ron", label: "榮和", consumeIds: [] });
     }
-    if (!player.riichi && game.wall.length && !game.robKan) {
+    if (!player.riichi && game.wall.length && !game.robKan && !game.abortReason) {
       const matches = player.hand.filter((candidate) => candidate.type === tile.type);
       if (matches.length >= 3 && canKan(state)) playerOptions.push({ kind: "kan", label: "大明槓", consumeIds: matches.slice(0, 3).map((match) => match.id) });
       if (matches.length >= 2) playerOptions.push(...riichiCalls(player.hand,tile,
@@ -399,6 +404,7 @@ function startRound(state: RoomState, round: number, dealer: number, honba: numb
     handId: crypto.randomUUID(),
     startScores: state.players.map(player => player.score),
     firstCycle: true,
+    riichiExtras: true,
     round,
     dealer,
     honba,
@@ -461,6 +467,7 @@ export function joinLobby(state: RoomState, name: string, token: string) {
 
 function nextSeatAfterDiscard(state: RoomState, from: number) {
   const game = state.game as Game;
+  if(game.abortReason)return abortHand(state,game.abortReason);
   game.current = (from + 1) % 4;
   game.phase = "draw";
   game.claimOptions = {};
@@ -502,7 +509,80 @@ function closeHand(state: RoomState) {
   state.status=g.phase=last?"game-end":"round-end";
 }
 
+function canDeclareNine(g:Game,p:Player){
+  if(!g.riichiExtras || !g.firstCycle || g.turn>3 || g.phase!=="discard" || g.current!==p.seat ||
+    p.discards.length || p.melds.length || p.hand.length!==14 || !p.hand.some(t=>t.id===g.lastDrawnId))return false;
+  return new Set(p.hand.map(t=>t.type).filter(t=>t>=27 || t%9===0 || t%9===8)).size>=9;
+}
+
+// Only check after the fourth kan has actually completed (not while it
+// can still be robbed). The rinshan and the following ron window come first.
+function abortOnDiscard(s:RoomState,afterKan:boolean){
+  const g=s.game!;
+  if(!g.riichiExtras)return;
+  if(afterKan){
+    const counts=s.players.map(p=>p.melds.filter(m=>m.kind==="kan").length);
+    if(counts.reduce((a,b)=>a+b)===4 && !counts.includes(4))return "四槓散了";
+  }
+  const type=g.lastDiscard!.tile.type;
+  if(g.firstCycle && g.turn===4 && type>=27 && type<=30 &&
+    s.players.every(p=>!p.melds.length && p.discards.length===1 && p.discards[0].tile.type===type))return "四風連打";
+  if(g.declaredSeat!==undefined && s.players.every(p=>p.riichi))return "四家立直";
+}
+
+function abortHand(s:RoomState,title:string,seat?:number){
+  const g=s.game!;
+  g.claimDeadline=undefined;
+  g.claimOptions={}; g.claimResponses={};
+  g.abortReason=undefined;
+  g.result={
+    kind:"draw",title,winners:[],dealerContinues:true,
+    message:(seat!==undefined?s.players[seat].name+" 宣告":"")+title+"，不收未聽罰符。下局 "+(g.honba+1)+" 本場"+
+      (g.riichiSticks?"，保留 "+g.riichiSticks+" 根供託":"")+"。",
+    showSeats:seat!==undefined?[seat]:title==="四家立直"?[0,1,2,3]:undefined,
+  };
+  closeHand(s);
+}
+
+// Melds preserve call order; a later added kan retains its original pon's
+// source. Only three/four visible groups create a responsibility payment.
+function yakumanLiability(g:Game,p:Player,yaku:string[]){
+  if(!g.riichiExtras)return;
+  const dragons=yaku.includes("大三元"),winds=yaku.includes("大四喜");
+  if(!dragons && !winds)return;
+  const visible=p.melds.filter(m=>m.open && m.kind!=="chi" &&
+    (dragons?m.tiles[0].type>=31:m.tiles[0].type>=27 && m.tiles[0].type<=30));
+  if(visible.length===(dragons?3:4))return visible.at(-1)!.from;
+}
+
+function finishNagashi(s:RoomState) {
+  const g=s.game!;
+  if(!g.riichiExtras)return false;
+  const qualified=[0,1,2,3].map(i=>s.players[(g.dealer+i)%4]).filter(p=>
+    p.discards.length && !p.melds.some(m=>m.open) && p.discards.every(d=>
+      !d.called && (d.tile.type>=27 || d.tile.type%9===0 || d.tile.type%9===8)));
+  if(!qualified.length)return false;
+  const winners:ResultWinner[]=qualified.map(p=>{
+    const seat=p.seat;
+    const payments=s.players.map(q=>q===p?0:(seat===g.dealer || q.seat===g.dealer?4000:2000)+g.honba*100);
+    const sticks=g.riichiSticks*1000;
+    g.riichiSticks=0;
+    const points=payments.reduce((a,b)=>a+b,sticks);
+    p.score+=points;
+    for(const q of s.players)q.score-=payments[q.seat];
+    return {seat,fu:0,han:5,yaku:["流局滿貫"],nagashi:true,points,payments,sticks,
+      receipt:(seat===g.dealer?"三家各付 4,000":"莊家付 4,000，閒家各付 2,000")+
+        (g.honba?"；每家另付 "+g.honba+" 本場 × 100":""),
+      bonusLabel:"未被鳴走的么九牌",bonusTiles:p.discards.map(d=>d.tile)};
+  });
+  g.result={kind:"tsumo",title:"流局滿貫",winners,dealerContinues:qualified[0].seat===g.dealer,
+    message:qualified.map(p=>p.name).join("、")+" 達成流局滿貫，不收未聽罰符。"};
+  closeHand(s);
+  return true;
+}
+
 function finishDraw(state: RoomState) {
+  if(finishNagashi(state))return;
   const game = state.game as Game;
   const tenpaiSeats = state.players.filter((player) => isTenpai(player.hand, player.melds)).map((player) => player.seat);
   if (tenpaiSeats.length > 0 && tenpaiSeats.length < 4) {
@@ -528,6 +608,7 @@ function finishDraw(state: RoomState) {
 
 function finishRon(state: RoomState, winnerSeats: number[], discarder: number) {
   const game = state.game as Game;
+  game.abortReason=undefined;
   const tile = game.lastDiscard?.tile as Tile;
   const winners: ResultWinner[] = [];
   const adjustments: string[] = [];
@@ -552,11 +633,16 @@ function finishRon(state: RoomState, winnerSeats: number[], discarder: number) {
     const points = ceil100(score.basic * (seat === game.dealer ? 6 : 4));
     const payment = points + game.honba * 300;
     player.score += payment;
-    state.players[discarder].score -= payment;
+    const liable=yakumanLiability(game,player,score.yaku);
+    const split=liable!==undefined && liable!==discarder;
+    const payments=state.players.map(p=>p.seat===discarder?payment:0);
+    if(split){payments[liable]+=points/2;payments[discarder]-=points/2;}
+    for(const p of state.players)p.score-=payments[p.seat];
+    const note=liable===undefined?"":split?"；"+state.players[liable].name+" 包牌，與放銃家平分役滿，本場由放銃家付":"；放銃家也是包牌家";
     winners.push({ seat, han: score.han, fu: score.fu, points: payment, yaku: score.yaku,
       breakdown:score.breakdown,
-      receipt:(seat===game.dealer?"莊家":"閒家")+"榮和 "+points+(game.honba?" ＋ "+game.honba+" 本場 × 300":""),
-      payments:state.players.map(p=>p.seat===discarder?payment:0),
+      receipt:(seat===game.dealer?"莊家":"閒家")+"榮和 "+points+(game.honba?" ＋ "+game.honba+" 本場 × 300":"")+note,
+      payments,
       tile, from: discarder, hand: sortTiles([...player.hand, tile]) });
   });
   if (game.riichiSticks) {
@@ -595,14 +681,19 @@ function finishTsumo(state: RoomState, seat: number) {
   let total = 0;
   const payments=state.players.map(()=>0);
   const sticks=game.riichiSticks*1000;
+  const liable=yakumanLiability(game,winner,score.yaku);
   state.players.forEach((player) => {
     if (player.seat === seat) return;
     const multiplier = seat === game.dealer || player.seat === game.dealer ? 2 : 1;
     const payment = ceil100(score.basic * multiplier) + game.honba * 100;
     payments[player.seat]=payment;
-    player.score -= payment;
     total += payment;
   });
+  if(liable!==undefined){
+    payments.fill(0);
+    payments[liable]=total;
+  }
+  for(const q of state.players)q.score-=payments[q.seat];
   total += game.riichiSticks * 1000;
   winner.score += total;
   game.riichiSticks = 0;
@@ -613,7 +704,8 @@ function finishTsumo(state: RoomState, seat: number) {
     ura:winner.riichi ? game.uraIndicators.slice(0,game.doraIndicators.length) : undefined,
     winners: [{ seat, han: score.han, fu: score.fu, points: total, yaku: score.yaku, payments, sticks,
       breakdown:score.breakdown,
-      receipt:(seat===game.dealer?"三家各付 "+ceil100(score.basic*2):
+      receipt:liable!==undefined?state.players[liable].name+" 包牌，獨付 "+(total-sticks)+" 點（含本場）":
+        (seat===game.dealer?"三家各付 "+ceil100(score.basic*2):
         "莊家付 "+ceil100(score.basic*2)+"，閒家各付 "+ceil100(score.basic))+
         (game.honba?"；每家另付 "+game.honba+" 本場 × 100":""),
       tile: winner.hand.find(t => t.id === game.lastDrawnId), hand: sortTiles(winner.hand) }],
@@ -763,6 +855,7 @@ export function availableForSeat(state: RoomState, seat: number) {
   if (game.phase !== "discard") return [];
   const tileIds=game.noSwap?.length ? player.hand.filter(t=>!game.noSwap!.includes(t.type)).map(t=>t.id) : undefined;
   const actions: Array<Record<string, unknown>> = [{ type: "discard", label: "打出", tileIds }];
+  if(canDeclareNine(game,player))actions.push({type:"nine",label:"九種九牌流局"});
   if (game.lastDrawnId!==undefined && isWinning(player.hand, player.melds) && scoreHand(player, player.hand, game, { tsumo: true })) actions.push({ type: "tsumo", label: "自摸" });
   if (game.wall.length && !player.riichi && player.melds.every((meld) => !meld.open) && player.score >= 1000) {
     const riichiTileIds = player.hand.filter((tile) => isTenpai(player.hand.filter((candidate) => candidate.id !== tile.id), player.melds)).map((tile) => tile.id);
@@ -834,6 +927,11 @@ export function applyAction(state: RoomState, token: string, action: ClientActio
     return state;
   }
   if (game.current !== player.seat) throw new GameError("現在不是你的回合");
+  if (action.type==="nine"){
+    if(!canDeclareNine(game,player))throw new GameError("須在未鳴牌的首巡摸牌後，持九種以上么九牌");
+    abortHand(state,"九種九牌",player.seat);
+    return state;
+  }
   if (action.type === "draw") {
     if (game.phase !== "draw") throw new GameError("現在不能摸牌");
     game.afterKan=false;
@@ -884,9 +982,11 @@ export function applyAction(state: RoomState, token: string, action: ClientActio
     game.noSwap = undefined;
     player.discards.push({ tile, riichi: Boolean(action.riichi) });
     game.turn += 1;
+    const afterKan=!!game.afterKan;
     game.afterKan=false;
     game.lastDrawnId = undefined;
     game.lastDiscard = { tile, from: player.seat };
+    game.abortReason=abortOnDiscard(state,afterKan);
     game.claimOptions = claimOptionsFor(state, player.seat, tile);
     game.claimResponses = {};
     if (Object.keys(game.claimOptions).length) {

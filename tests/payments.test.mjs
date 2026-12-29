@@ -355,3 +355,191 @@ test("長沙：將將胡不強制拆成四組，普通小胡先算鳥後加自�
   assert.equal(w.points,27);
   assert.equal(total(s),0);
 });
+
+test("九種九牌須未鳴首巡、九種不同么九；可選繼續，不收未聽罰符，亮牌不給旁觀者",()=>{
+  const s=desk(),g=s.game;
+  Object.assign(g,{firstCycle:true,turn:0,honba:2,round:3,riichiSticks:1});
+  s.players[3].score-=1000;g.startScores=s.players.map(p=>p.score);
+  const types=[0,8,9,17,18,26,27,28,1,2,3,4,5,28];
+  put(s,0,types);
+  assert.equal(act(s,0,"nine"),false);
+  assert.throws(()=>doIt(s,0,"nine"),/首巡/);
+  types[13]=31;
+  put(s,0,types);
+  assert.ok(act(s,0,"nine") && act(s,0,"discard"));
+  assert.ok(!act(s,1,"nine"));
+  assert.throws(()=>doIt(s,2,"nine"),/回合/);
+  for(const bad of [{turn:4},{firstCycle:false},{riichiExtras:undefined},{lastDrawnId:undefined}]){
+    const changed=structuredClone(s);Object.assign(changed.game,bad);
+    assert.equal(act(changed,0,"nine"),false);
+    assert.throws(()=>doIt(changed,0,"nine"),/首巡/);
+  }
+  doIt(s,0,"nine");
+  assert.equal(g.result.title,"九種九牌");
+  assert.equal(s.status,"round-end");
+  assert.deepEqual(g.result.deltas,[0,0,0,0]);
+  assert.deepEqual(publicView(s,"s1").game.result.shownHands.map(h=>[h.seat,h.hand.length]),[[0,14]]);
+  assert.equal(publicView(s).game.result.shownHands,undefined);
+  assert.equal(publicView(s,"s1").players[0].hand,undefined);
+  doIt(s,0,"next-round");
+  assert.deepEqual([s.game.round,s.game.dealer,s.game.honba,s.game.riichiSticks],[3,0,3,1]);
+  assert.equal(total(s),100000);
+});
+
+test("四風連打只限首巡無鳴牌同一風；三元牌或已鳴牌不流局",()=>{
+  for(const [type,first,expected] of [[27,true,true],[30,true,true],[31,true,false],[28,false,false]]){
+    const s=desk(),g=s.game;
+    Object.assign(g,{turn:0,firstCycle:first});
+    g.wall=tiles([type,type,type,7,8,9]);
+    put(s,0,[type]);
+    for(let i=0;i<4;i++){
+      if(i)doIt(s,i,"draw");
+      doIt(s,i,"discard",{tileId:g.lastDrawnId});
+    }
+    assert.equal(g.result?.title,expected?"四風連打":undefined);
+    assert.equal(g.phase,expected?"round-end":"draw");
+  }
+});
+test("四家立直：第四家宣言成功才中止，若被榮和則退回該家供託",()=>{
+  for(const ron of [true,false]){
+    const s=desk(),g=s.game;
+    g.firstCycle=false;g.riichiSticks=3;
+    for(const p of s.players.slice(1)){p.riichi=true;p.score-=1000;}
+    const p=put(s,0,[0,1,2,9,10,11,18,19,20,30,30,5,6,7]);
+    s.players[1].hand=tiles(ready);
+    doIt(s,0,"discard",{tileId:p.hand.at(-1).id,riichi:true});
+    assert.equal(g.phase,"claim");
+    assert.equal(g.result,undefined);
+    if(ron){
+      doIt(s,1,"claim",{kind:"ron"});
+      assert.equal(g.result.kind,"ron");
+      assert.equal(p.riichi,false);
+      assert.equal(g.result.winners[0].sticks,3000);
+      assert.equal(g.riichiSticks,0);
+    }else{
+      g.claimDeadline=1;doIt(s,1,"tick");
+      assert.equal(g.result.title,"四家立直");
+      assert.equal(publicView(s,"s2").game.result.shownHands.length,4);
+      assert.ok(!publicView(s).game.result.shownHands);
+      assert.equal(g.riichiSticks,4);
+      assert.deepEqual(g.result.deltas,[-1000,-1000,-1000,-1000]);
+      doIt(s,0,"next-round");
+      assert.equal(s.game.riichiSticks,4);
+      assert.equal(s.game.honba,1);
+    }
+    assert.equal(total(s),100000);
+  }
+});
+test("四槓散了等嶺上補摸及下一打，榮和優先，不再接受吃碰",()=>{
+  for(const mode of ["pass","ron","rinshan"]){
+    const s=desk(),g=s.game;
+    g.firstCycle=false;
+    s.players[2].melds=[27,28,29].map(t=>block(t,false,"kan"));
+    const p=put(s,0,[0,1,2,9,10,11,18,19,20,4,31,31,31,31]);
+    s.players[1].hand=tiles(ready);
+    s.players[3].hand=tiles([7,7,5,6,12,14,22,24,26,30,30,32,33]);
+    g.rinshan=tiles([mode==="rinshan"?4:7]);
+    doIt(s,0,"ankan",{tileType:31});
+    assert.equal(g.phase,"discard");
+    assert.equal(p.melds.length,1);
+    if(mode==="rinshan"){
+      assert.ok(act(s,0,"tsumo"));
+      doIt(s,0,"tsumo");
+      assert.equal(g.result.kind,"tsumo");
+      assert.ok(g.result.winners[0].yaku.includes("嶺上開花"));
+    }else{
+      doIt(s,0,"discard",{tileId:g.lastDrawnId});
+      assert.equal(g.phase,"claim");
+      assert.equal(opts(s,3).length,0);
+      if(mode==="ron")doIt(s,1,"claim",{kind:"ron"});
+      else doIt(s,1,"pass");
+      assert.equal(g.result.kind,mode==="ron"?"ron":"draw");
+      if(mode==="pass")assert.equal(g.result.title,"四槓散了");
+    }
+    assert.equal(total(s),100000);
+  }
+});
+
+test("四槓集中同一人不流局，仍可聽四槓子",()=>{
+  const s=desk(),g=s.game;
+  const p=put(s,0,[4,31,31,31,31]);
+  p.melds=[27,28,29].map(t=>block(t,false,"kan"));
+  g.rinshan=tiles([7]);
+  doIt(s,0,"ankan",{tileType:31});
+  doIt(s,0,"discard",{tileId:g.lastDrawnId});
+  assert.equal(g.phase,"draw");
+  assert.equal(g.result,undefined);
+  assert.equal(g.current,1);
+  g.wall=tiles([4,5,6]);
+  doIt(s,1,"draw");doIt(s,1,"discard",{tileId:g.lastDrawnId});
+  doIt(s,0,"claim",{kind:"ron"});
+  assert.ok(g.result.winners[0].yaku.includes("四槓子"));
+});
+
+test("日麻：三副露大三元自摸歸最後供牌家，暗刻不包；本場和供託分開",()=>{
+  for(const concealed of [false,true]){
+    const s=desk(),g=s.game,p=put(s,1,[0,1,2,5,5]);
+    p.melds=[block(33,true,"pon",3),block(31,!concealed,"kan",concealed?1:0),block(32,true,"kan",2)];
+    g.honba=2;g.riichiSticks=1;s.players[3].score-=1000;
+    doIt(s,1,"tsumo");
+    const w=g.result.winners[0];
+    assert.ok(w.yaku.includes("大三元"));
+    assert.equal(w.points,33600);
+    assert.deepEqual(w.payments,concealed?[16200,0,8200,8200]:[0,0,32600,0]);
+    assert.equal(w.sticks,1000);
+    if(!concealed)assert.match(w.receipt,/P2 包牌/);
+    assert.equal(total(s),100000);
+  }
+});
+
+test("日麻：莊家大四喜榮和，包牌與放銃平分，放銃另付本場；同一家不重複收付",()=>{
+  for(const from of [2,3]){
+    const s=desk(),g=s.game;
+    g.honba=2;
+    const p=put(s,0,[5]);
+    p.melds=[block(30),block(29),block(28),block(27,true,"pon",2)];
+    put(s,from,[5]);
+    doIt(s,from,"discard",{tileId:g.lastDrawnId});
+    doIt(s,0,"claim",{kind:"ron"});
+    const w=g.result.winners[0];
+    assert.ok(w.yaku.includes("大四喜"));
+    assert.equal(w.points,48600);
+    assert.deepEqual(w.payments,from===2?[0,0,48600,0]:[0,0,24000,24600]);
+    assert.match(w.receipt,/包牌/);
+    assert.equal(total(s),100000);
+  }
+});
+
+const river=types=>tiles(types).map(tile=>({tile}));
+test("日麻：兩家同成流局滿貫各收自摸，供託歸莊起首位，不收未聽罰符",()=>{
+  const s=desk(),g=s.game;
+  Object.assign(g,{phase:"draw",wall:[],honba:1,riichiSticks:1,dealer:2});
+  s.players[1].score-=1000;
+  s.players[1].hand=tiles(ready);
+  s.players[0].discards=river([0,8,9,17,18,26,33,32]);
+  s.players[2].discards=river([27,28,29,30,31]);
+  doIt(s,0,"draw");
+  assert.equal(g.result.title,"流局滿貫");
+  assert.equal(g.result.dealerContinues,true);
+  const [east,west]=g.result.winners;
+  assert.equal(east.seat,2);
+  assert.deepEqual(east.payments,[4100,4100,0,4100]);
+  assert.deepEqual(west.payments,[0,2100,4100,2100]);
+  assert.equal(east.points,13300);
+  assert.equal(west.points,8300);
+  assert.equal(g.riichiSticks,0);
+  assert.equal(east.bonusTiles.length,5);
+  assert.equal(total(s),100000);
+  assert.deepEqual(g.result.deltas,[4200,-7200,9200,-6200]);
+  doIt(s,0,"next-round");
+  assert.equal(s.game.honba,2);
+});
+test("日麻：被鳴過、自己開門、打過中張或空牌河都沒有流局滿貫",()=>{
+  const s=desk(),g=s.game;
+  Object.assign(g,{phase:"draw",wall:[]});
+  s.players[0].discards=river([0,8,9,17,32]);s.players[0].discards[1].called=true;
+  s.players[1].discards=river([18,26,27,28]);s.players[1].melds=[block(8)];
+  s.players[2].discards=river([30,31,33,4]);
+  doIt(s,0,"draw");
+  assert.equal(g.result.title,"荒牌流局");
+});

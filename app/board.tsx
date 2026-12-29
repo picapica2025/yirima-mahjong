@@ -106,9 +106,9 @@ function Adjudication({room,send,busy,error,connection}:Props) {
 
 function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
   const r=room.rules;
-  const unit=r.manual?"四家確認":r.id==="riichi" && !w.fu?"役滿":r.id==="changsha" && !w.han?"小胡":
+  const unit=r.manual?"四家確認":w.nagashi?"滿貫":r.id==="riichi" && !w.fu?"役滿":r.id==="changsha" && !w.han?"小胡":
     w.han+units(r)+(w.fu>0?" "+w.fu+"符":"");
-  const source=w.goldWin?"搶金":w.from===undefined?"自摸":room.players[w.from].name+(w.flowerWin?" 付花":" 放銃");
+  const source=w.nagashi?"牌河成立":w.goldWin?"搶金":w.from===undefined?"自摸":room.players[w.from].name+(w.flowerWin?" 付花":" 放銃");
   const paidStick=r.id==="riichi" && room.players[w.seat].riichi &&
     room.game!.result?.deltas?.[w.seat]===w.points-1000;
   return <article>
@@ -179,6 +179,12 @@ function Result({room,send,busy,error,connection}:Props) {
           <b>{p.score.toLocaleString("zh-TW")} 點</b>
         </div>)}
     </div>
+    {!!result.shownHands?.length && <details open><summary>流局亮牌</summary>
+      {result.shownHands.map(({seat,hand})=><article key={seat}>
+        <strong>{room.players[seat].name}</strong>
+        <div className="tiles-line">{hand.map(t=><TileFace key={t.id} tile={t} compact/>)}</div>
+      </article>)}
+    </details>}
     {!!result.winners.length && <details open={result.winners.length<=3}><summary>胡牌明細（{result.winners.length}）</summary>
       {!!g.doraIndicators.length && <div className="award-strip"><b>表寶牌指示</b>
         {g.doraIndicators.map(t=><TileFace key={t.id} compact tile={t}/>)}</div>}
@@ -208,6 +214,7 @@ export function Board(props:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const pending=actions.filter(c=>c.type==="claim");
   const declare=actions.find(c=>c.type==="declare");
+  const nine=actions.find(c=>c.type==="nine");
   const [confirmPrompt,confirm]=useState<string>();
   const showing=!!confirmPrompt && confirmPrompt===room.prompt;
   useEffect(()=>{
@@ -248,18 +255,18 @@ export function Board(props:Props) {
   const open=(p:"rules"|"rivers")=>{setPanel(p);dialog.current?.showModal();};
   const round=r.id==="hainan"?winds[Math.floor(g.round/4)]+"令 "+(g.round%4+1)+"局":
     r.id==="riichi" || r.id==="mcr" ? winds[Math.floor(g.round/4)]+(g.round%4+1)+"局" : "第 "+(g.round+1)+" 局";
-  const message=exchange ? american?direction+"傳三張":"請選同門三張" : missing ? "選一門定缺" : setup ? "已鎖定，等待其他人" :
+  const message=nine && showing?"確定要流局嗎？":exchange ? american?direction+"傳三張":"請選同門三張" : missing ? "選一門定缺" : setup ? "已鎖定，等待其他人" :
     swapGold?"選一張牌換金，或按過":g.grabGold && pending.length?"要搶金嗎？":
     pending.length || (declare && g.phase==="claim") ? "要這張牌嗎？" : g.phase==="claim" ? "等待其他人回應" :
     r.id==="battle" && me.wins ? "已胡，觀戰中" : isDealerTurn ?
       g.phase==="draw"?"輪到你摸牌":hasMissing?"先打缺門的牌":me.missed?"本局停胡，只可摸切":me.wins||me.riichi||me.knocked?"只可摸切或胡牌":knock?"可敲聽，請選牌":"請選一張牌" :
       "等待 "+room.players[g.current].name;
   return <main className="game-shell">
-    <header className="mast game-nav"><Brand/><div className="nav-actions">
+    <header className="mast game-nav" inert={!!g.proposal || !!g.result}><Brand/><div className="nav-actions">
       <button className="text-button" onClick={()=>open("rules")}>{r.manual?"自由桌":r.id==="custom"?"自訂":editions[r.id].label}房規</button>
       <button className="quiet-button" onClick={copy}>{copied?"已分享":room.code}</button>
     </div></header>
-    <div className="table-wrap">
+    <div className="table-wrap" inert={!!g.proposal || !!g.result}>
       <section className="felt" aria-label="四人麻將桌">
         {["south","east","north","west"].map((side,offset)=>
           <Pool p={rotate(offset)} key={side} side={side} current={inPlay && g.current===rotate(offset).seat}
@@ -334,6 +341,10 @@ export function Board(props:Props) {
           {declare && <button className="gold-button" disabled={busy}
             onClick={()=>showing ? play({type:"declare"}) : confirm(room.prompt)}>{showing?"確認亮牌":declare.label}</button>}
           {declare && showing && <><button className="quiet-button" onClick={()=>confirm(undefined)}>取消</button><span>亮牌後，另外三家會看到你的手牌。</span></>}
+          {nine && <button className="quiet-button" disabled={busy}
+            onClick={()=>showing?play({type:"nine"}):confirm(room.prompt)}>{showing?"確認亮牌流局":nine.label}</button>}
+          {nine && showing && <><button className="quiet-button" disabled={busy} onClick={()=>confirm(undefined)}>取消</button>
+            <span>向三位牌友亮牌，本局結束，莊家連莊。</span></>}
           {actions.filter(c=>["draw","tsumo","ankan","added"].includes(c.type)).map(c=>
             <button className={c.type==="tsumo"?"gold-button":c.type==="draw"?"primary-button":"action-button"}
               key={c.type+":"+c.tileType} disabled={busy} onClick={()=>play({type:c.type,tileType:c.tileType})}>
