@@ -1,23 +1,8 @@
 import { env } from "cloudflare:workers";
 import type { RoomState } from "./riichi";
 
-const ROOM_SCHEMA = `
-  CREATE TABLE IF NOT EXISTS mahjong_rooms (
-    code TEXT PRIMARY KEY NOT NULL,
-    state_json TEXT NOT NULL,
-    revision INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-  )
-`;
-
-async function ensureSchema() {
-  if (!env.DB) throw new Error("D1 binding DB is unavailable");
-  await env.DB.prepare(ROOM_SCHEMA).run();
-}
-
+// Drizzle migration 0000 owns the table. Polling must only read it.
 export async function readRoom(code: string) {
-  await ensureSchema();
   const row = await env.DB.prepare(
     "SELECT state_json, revision FROM mahjong_rooms WHERE code = ?",
   )
@@ -28,7 +13,6 @@ export async function readRoom(code: string) {
 }
 
 export async function insertRoom(state: RoomState) {
-  await ensureSchema();
   const now = Date.now();
   const result = await env.DB.prepare(
     "INSERT OR IGNORE INTO mahjong_rooms (code, state_json, revision, created_at, updated_at) VALUES (?, ?, 0, ?, ?)",

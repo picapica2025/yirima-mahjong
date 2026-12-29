@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const origin = `${protocol}://${host}`;
   return {
     title: "谐不压怔！一日麻！",
-    description: "杨振山快来，就等你来玩了！无需登录，四位朋友直接开始日麻东风战。",
+    description: "杨振山快来，就等你来玩了！免登入開房，四人連線玩日本立直、台灣十六張、四川血戰、香港三番與自訂房規，也能單人練習。",
     icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
     openGraph: {
       title: "谐不压怔！一日麻！",
@@ -22,5 +22,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="zh-Hans"><body>{children}</body></html>;
+  return <html lang="zh-Hant"><body>{children}</body></html>;
 }

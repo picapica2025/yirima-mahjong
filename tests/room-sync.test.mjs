@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
-import ts from "typescript";
-
-const compiled = ts.transpileModule(await readFile(new URL("../lib/room-sync.ts", import.meta.url), "utf8"), {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-});
-const { acceptRoomSnapshot, createSeatToken, requestRoom } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputText).toString("base64")}`);
+import { acceptRoomSnapshot, createSeatToken, requestRoom } from "../lib/room-sync.ts";
 
 test("delayed polling cannot roll back a successful move", async () => {
   const cursor = { code: "ABC234", token: "seat-1", revision: 3 };

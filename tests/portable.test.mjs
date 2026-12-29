@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 
 test("portable four-player server, hidden hands, persistence and a full round", { timeout: 60000 }, async () => {
-  const data = await mkdtemp(resolve(tmpdir(), "mahjong-test-"));
+  if (process.platform === "win32" && !process.env.MAHJONG_QA_DIR) throw Error("Use the preflighted QA runner");
+  const data = await mkdtemp(resolve(process.env.MAHJONG_QA_DIR || tmpdir(), "mahjong-test-"));
   let child;
   async function start() {
-    child = spawn(process.execPath, [resolve("release/portable/server.mjs")], {
-      env: { ...process.env, HOST: "127.0.0.1", PORT: "0", MAHJONG_DATA_DIR: data }, stdio: ["ignore", "pipe", "pipe"],
+    child = spawn(process.execPath, [resolve(process.env.MAHJONG_TEST_SERVER || "release/portable/server.mjs")], {
+      env: { ...process.env, HOST: "127.0.0.1", PORT: "0", MAHJONG_DATA_DIR: data }, stdio: ["ignore", "pipe", "pipe","ipc"],
     });
     return await new Promise((accept, reject) => {
       const timeout = setTimeout(() => reject(new Error("Server did not start")), 10000);
@@ -24,7 +25,7 @@ test("portable four-player server, hidden hands, persistence and a full round", 
   }
   async function stop() {
     if (!child || child.exitCode !== null) return;
-    await new Promise((accept) => { child.once("exit", accept); child.kill(); });
+    await new Promise((accept) => { child.once("exit", accept); child.send("stop"); });
   }
   let base = await start();
   async function request(path, body, headers = {}) {
@@ -115,6 +116,5 @@ test("portable four-player server, hidden hands, persistence and a full round", 
     assert.equal((await action(0, { type: "next-round" })).status, 200);
   } finally {
     await stop();
-    await rm(data, { recursive: true, force: true });
   }
 });

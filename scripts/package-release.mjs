@@ -1,9 +1,12 @@
-import { readFile, writeFile, readdir, stat, mkdir, cp, rm } from "node:fs/promises";
+import { readFile, writeFile, readdir, stat, mkdir } from "node:fs/promises";
 import { resolve, relative } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { createHash } from "node:crypto";
 
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
+if (process.platform!=="linux" || process.env.GITHUB_ACTIONS!=="true" || process.env.GITHUB_REF!=="refs/tags/v"+pkg.version) {
+  throw Error("Only package a matching release tag on the clean Linux release runner. Use build:portable for development.");
+}
 const name = `yiri-mahjong-v${pkg.version}`;
 const output = resolve("release");
 await mkdir(output, { recursive: true });
@@ -20,6 +23,8 @@ function crc32(buffer) {
 async function collect(root, prefix = "") {
   const files = [];
   for (const entry of (await readdir(root, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (["data","node_modules",".git",".wrangler"].includes(entry.name) || entry.name.startsWith(".env") ||
+        /\.(?:pem|p12|key|log|tmp)$/i.test(entry.name)) continue;
     if (entry.isSymbolicLink()) throw new Error("Release inputs cannot contain symlinks");
     const path = resolve(root, entry.name);
     const name = prefix + entry.name;
@@ -50,7 +55,7 @@ async function zip(path, entries, prefix) {
   const directories = Buffer.concat(central);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(directories.length, 12); end.writeUInt32LE(offset, 16);
-  await writeFile(path, Buffer.concat([...chunks, directories, end]));
+  await writeFile(path, Buffer.concat([...chunks, directories, end]), {flag:"wx"});
 }
 
 const portable = (await collect(resolve("release/portable"))).filter((f) => !f.name.startsWith("data/"));
@@ -61,6 +66,7 @@ await zip(resolve(output, portableName), portable, `${name}-portable`);
 const roots = ["app", "lib", "portable", "scripts", "tests", "docs", ".github", "build", "db", "drizzle", "worker", "examples"];
 const singles = ["README.md", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "next.config.ts", "postcss.config.mjs", "eslint.config.mjs", "drizzle.config.ts", "cloudflare-env.d.ts", ".gitignore", "public/favicon.svg", "public/og.png"];
 const source = [];
+singles.push("public/mahjong-hall.jpg");
 for (const directory of roots) source.push(...await collect(resolve(directory), `${directory}/`));
 for (const path of singles) source.push({ name: path, bytes: await readFile(path), mode: 0o100644 });
 source.push({ name: ".openai/hosting.json", bytes: Buffer.from(JSON.stringify({ d1: "DB", r2: null }, null, 2) + "\n"), mode: 0o100644 });
@@ -73,8 +79,4 @@ await zip(resolve(output, sourceName), source, `${name}-source`);
 const sums = [];
 for (const filename of [portableName, sourceName]) sums.push(`${createHash("sha256").update(await readFile(resolve(output, filename))).digest("hex")}  ${filename}`);
 await writeFile(resolve(output, "SHA256SUMS.txt"), sums.join("\n") + "\n");
-await rm("public/downloads", { recursive: true, force: true });
-await mkdir("public/downloads", { recursive: true });
-for (const filename of [portableName, sourceName, "SHA256SUMS.txt"]) await cp(resolve(output, filename), resolve("public/downloads", filename));
-await cp("docs/PLAY.md", "public/downloads/PLAY.txt");
 console.log(JSON.stringify({ version: pkg.version, files: [portableName, sourceName, "SHA256SUMS.txt"].map((f) => relative(process.cwd(), resolve(output, f))) }));

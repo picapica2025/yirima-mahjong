@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import ts from "typescript";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+const ts = createRequire(process.env.MAHJONG_QA_DIR ?
+  resolve(process.env.MAHJONG_QA_DIR,"tests.cjs") : import.meta.url)("typescript");
 
 const source = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
 const ast = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -40,7 +43,7 @@ function harness(request, { seated = false } = {}) {
   };
   // React state stays unchanged inside the current render; the ref must stop re-entry immediately.
   const run = new Function("requestRoom", "localStorage", "cursor", "acceptRoomSnapshot", "createSeatToken", "state", `
-    const name = "Friend", roomCode = "ABC234", token = state.token, busy = false;
+    const name = "Friend", roomCode = "ABC234", token = state.token, busy = false, rules = {id:"riichi"}, room = {prompt:"current-hand"};
     const busyRequest = { current: false };
     const setBusy = value => state.busy = value;
     const setError = value => state.error = value;
@@ -64,8 +67,9 @@ for (const handler of ["createRoom", "joinRoom", "sendAction"]) {
   test(`rapid repeated ${handler} calls send only one request`, async () => {
     const pending = deferred();
     const client = harness(() => pending.promise, { seated: handler === "sendAction" });
-    const first = client[handler]({ type: "draw" });
-    await client[handler]({ type: "draw" });
+    const payload = handler === "sendAction" ? {type:"draw"} : undefined;
+    const first = client[handler](payload);
+    await client[handler](payload);
     assert.equal(client.calls.length, 1);
     assert.equal(client.state.busy, true);
     const sentToken = JSON.parse(client.calls[0].init.body).token;

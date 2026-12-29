@@ -4,8 +4,8 @@ import {
   joinLobby,
   publicView,
   type ClientAction,
-} from "../../../../lib/riichi";
-import { mutateRoom, readRoom } from "../../../../lib/rooms";
+} from "../../../../lib/game.ts";
+import { mutateRoom, readRoom } from "../../../../lib/rooms.ts";
 
 function normalizeCode(value: string) {
   return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
@@ -22,13 +22,13 @@ export async function GET(
   try {
     const { code: rawCode } = await context.params;
     const code = normalizeCode(rawCode);
-    const token = new URL(request.url).searchParams.get("token") ?? undefined;
+    const token = request.headers.get("X-Mahjong-Seat") ?? new URL(request.url).searchParams.get("token") ?? undefined;
     const loaded = await readRoom(code);
     if (!loaded) return Response.json({ error: "找不到這個房間" }, { status: 404 });
-    return Response.json({ room: publicView(loaded.state, token), revision: loaded.revision });
-  } catch (error) {
+    return Response.json({ room: publicView(loaded.state, token), revision: loaded.revision }, { headers: {"Cache-Control":"private, no-store"} });
+  } catch {
     return Response.json(
-      { error: error instanceof Error ? error.message : "讀取房間失敗" },
+      { error: "讀取房間失敗" },
       { status: 500 },
     );
   }
@@ -47,10 +47,11 @@ export async function POST(
       token?: string;
       action?: ClientAction;
     };
+    if (!body || typeof body !== "object") throw new GameError("無效請求");
     if (body.op === "join") {
       const name = cleanName(body.name);
       if (!name) return Response.json({ error: "請輸入暱稱" }, { status: 400 });
-      if (body.token !== undefined && (typeof body.token !== "string" || !/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(body.token))) return Response.json({ error: "无效座位凭据" }, { status: 400 });
+      if (body.token !== undefined && (typeof body.token !== "string" || !/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(body.token))) return Response.json({ error: "座位憑證無效" }, { status: 400 });
       const token = body.token ?? crypto.randomUUID();
       const updated = await mutateRoom(code, (state) => joinLobby(state, name, token));
       if (!updated) return Response.json({ error: "找不到這個房間" }, { status: 404 });
@@ -66,7 +67,7 @@ export async function POST(
   } catch (error) {
     const status = error instanceof GameError ? error.status : error instanceof SyntaxError ? 400 : 500;
     return Response.json(
-      { error: error instanceof Error ? error.message : "操作失敗" },
+      { error: error instanceof GameError ? error.message : "操作失敗" },
       { status },
     );
   }

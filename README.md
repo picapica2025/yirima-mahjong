@@ -2,95 +2,43 @@
 
 杨振山快来，就等你来玩了！
 
-**Fin 的四人连线日麻作品 · v0.1.2**
+Fin 的四人麻將館 · 0.2.0
 
-输入昵称、建立牌桌、分享房间链接。四位朋友直接开始一场东风战。
+[線上牌桌](https://yique-mahjong-2026.ghwsocio918.chatgpt.site) · [怎麼開桌](docs/PLAY.md) · [各桌計分與例外](docs/RULES.md) · [更新說明](docs/RELEASE_NOTES.md)
 
-![作品封面](public/og.png)
+![大廳插畫](public/mahjong-hall.jpg)
 
-[在线体验](https://yique-mahjong-2026.ghwsocio918.chatgpt.site) · [下载游戏](https://yique-mahjong-2026.ghwsocio918.chatgpt.site/downloads/yiri-mahjong-v0.1.2-portable.zip) · [运行说明](docs/PLAY.md) · [版本说明](docs/RELEASE_NOTES.md)
+選玩法、填暱稱、建立四人房。把房間連結或六位房號給朋友，不用登入。人不齊可以補電腦，自己玩可直接按「單人練習」。不涉及金錢、交易或兌換。
 
-## 这是怎样的作品
+## 想打哪一種？
 
-一个以朋友牌桌为中心的浏览器游戏：保留麻将桌的座位、牌河、摸打与鸣牌节奏，用昵称和房间链接完成邀请，不需要账号注册。红色印章、纸色界面与绿色牌桌构成现有视觉风格。
+- 經典：日本立直、推倒胡、台灣十六張、香港三番、四川血戰、國標八分。
+- 地方：四川血流、廣東雞平胡、新加坡麻將、長沙二五八、杭州財神、紅中賴子、瀋陽開門、上海敲麻、北京翻混、武漢開口。
+- 自訂房規：選 13 或 16 張、字牌、花牌、百搭、起胡、局數、吃碰等。預設由系統判胡計分。
+- 自由桌：在自訂房規中勾選。四位真人自行認定胡牌與每家的分數，報胡者亮牌、另外三家同意才計分。
 
-作者：**Fin / [picapica2025](https://github.com/picapica2025)**。采用 AI 辅助开发；现阶段作为个人作品与可玩的规则原型展示。
+同一地區也有不同牌例。這裡提供的是具體可玩的朋友桌版本，不是所有地方規則或完整競賽裁判。自由桌不改變四人輪轉、牌組和可執行的行牌動作。開桌前請看「查看本桌打法與計分」。
 
-## 功能与边界
+## 從原始碼執行
 
-| 已有功能 | 当前范围 |
-| --- | --- |
-| 四位真人房间、链接邀请 | 没有电脑对手、匹配大厅或中途替补 |
-| 东风战，25,000 点开局 | 房主控制开始、续局与原房再开 |
-| 摸打、吃碰杠、立直、荣和／自摸 | 核心规则实现，未覆盖完整竞技规则 |
-| 部分役种、宝牌／里宝牌、赤宝牌、结算 | 特殊役种、边界计分与特殊流局仍需完善 |
-| 服务端掌管手牌与操作校验 | 每个玩家仅能从接口取得自己的暗牌 |
-| 下载版独立运行、文件保存牌局 | 一台主机、同一局域网；单进程文件存储 |
-
-无金钱交易。原项目沿革中的「简化港式／电脑对战」描述不对应当前源码；本仓库以四人真人日麻实现为准。
-
-## 玩家：下载后怎么启动
-
-1. 下载 **portable.zip** 并完整解压。
-2. 主机安装 [Node.js 24 LTS](https://nodejs.org/en/download)。
-3. Windows 双击 `start-windows.bat`；macOS 使用 `start-macos.command`；Linux 运行 `sh start-linux.sh`。
-4. 主机在终端显示的局域网地址建房，朋友通过同一网络加入。
-
-运行已构建的下载版不需要 npm、ChatGPT 或 Cloudflare 账号。其他玩家只需要浏览器。它不是直接双击 HTML 的单机游戏，也不是内置运行环境的桌面安装器。详细操作见 [PLAY.md](docs/PLAY.md)。
-
-## 开发者：从源码运行
-
-需要 Node.js 24 LTS。保留并使用随附的 npm 锁文件：
+使用 Node.js 24 與 npm，僅主機需要安裝。先跑 `npm ci`，然後：
 
 ```sh
-npm ci
 npm run build:portable
 npm run start:portable
 ```
 
-这会在 `release/portable/` 生成已构建版本，并在本机启动。需要局域网连接时：
+預設僅供本機。改用 `npm run start:lan` 可讓同一私人網路的朋友用瀏覽器連線，請從終端機顯示的區域網路位址開房。主機不要關閉，亦不要啟動兩個服務寫入同一份資料。不要分享 `data/`、瀏覽器儲存內容或座位憑證。
 
-```sh
-npm run start:lan
-```
+線上版由 Sites 托管，房間寫入 D1；GitHub Pages 本身不提供這裡需要的房間服務。GitHub 已發行的 [0.1.2 下載包](https://github.com/picapica2025/yirima-mahjong/releases/tag/v0.1.2) 僅含舊版日麻。中國大陸不同線路的可達性仍要當地實測。
 
-编辑源文件后重新运行 `npm run build:portable`。浏览器界面与在线版共用 `app/page.tsx`，规则引擎共用 `lib/riichi.ts`，不是另写的一套玩法。
+## 開發
 
-## 项目结构
+- `app/`：React 大廳、牌桌、房間 API；`lib/game.ts`：房規、席位、公開視圖和電腦輪轉。
+- `lib/riichi*.ts`：立直規則；`lib/table.ts`：其他牌桌。兩者共用實體牌與玩家結構。
+- `lib/variants.ts`、`patterns.ts`、`scoring.ts` 及地區計分模組：合法設定、拆牌和收付。
+- `portable/`：同一套 UI 和引擎的本機 HTTP 服務，房間逐次寫入檔案；`lib/rooms.ts`：線上資料庫版本檢查。
+- 建議驗證：`npm run check:types`、`npm run test:unit`、`npm run test:services`、`npm run build:portable`、`npm run test:portable`、`npm run build`。線上版使用 Vinext、Cloudflare Workers、D1 和專案的 Drizzle 遷移。
+- Windows 本機維護使用專案的資源預檢與隔離 QA；GitHub Actions 在乾淨 Linux 工作目錄建置。[發行流程](docs/PUBLISH_GITHUB.md)。
 
-- `app/`：React 界面、样式及在线版 API。
-- `lib/riichi.ts`：日麻状态机、规则判断与玩家可见视图。
-- `lib/rooms.ts`：在线版 Cloudflare D1 存储。
-- `portable/`：下载版入口、Node.js 服务及启动文件。
-- `scripts/`：构建、打包及导出脚本。
-- `tests/`：源码检查与下载版服务测试。
-- `docs/`：运行说明、发版说明与依赖声明。
-- `.github/workflows/`：持续验证与版本发布。
-
-在线版沿用 React 19、TypeScript、Vite／Vinext、Cloudflare Workers 与 D1。下载版以 Vite 构建浏览器资源，使用 Node.js 内置 HTTP／文件模块运行房间服务；运行阶段无需额外 npm 依赖，也不需要云数据库。
-
-原在线版的 `npm run dev`、`npm run build` 保留，供该架构继续开发。源码 ZIP 中的站点清单不含原站点 ID；他人部署时需自行配置托管平台。下载版无需配置这份清单。
-
-## 验证与打包
-
-```sh
-npm run build:portable
-npm run test:portable
-npm run release
-```
-
-`npm run release` 构建并验证下载版，然后生成两个 ZIP、校验文件及网站下载资源。源码导出只取明确的项目文件，不包含本地房间数据、凭据、Git 历史、开发依赖或托管身份。
-
-测试覆盖振听、杠后牌山与立直暗杠、请求超时与重复提交、旧响应隔离、入座重试、四人并发入座、权限与暗牌隔离、整局摸打推进、重启恢复及静态文件访问边界。另进行浏览器手动交互抽查；尚无完整浏览器自动化套件或实体 macOS 启动测试，不把通过这些检查等同于日麻规则已经完整。
-
-## GitHub 发布
-
-完整源码已公开在 [picapica2025/yirima-mahjong](https://github.com/picapica2025/yirima-mahjong)。在线牌桌由 Sites 托管，GitHub Pages 不能独立运行房间 API 和数据库；下载版可在同一局域网独立运行。当前在线地址在中国大陆的可访问性仍需实际线路验证。
-
-见 [PUBLISH_GITHUB.md](docs/PUBLISH_GITHUB.md)。推送与 `package.json` 版本一致的 `v*` 标签后，附带的工作流会构建并创建含游戏包、源码包和校验文件的预发布版本。普通提交只运行构建与测试。
-
-## 权利与依赖
-
-本项目尚未指定开源许可证，当前用于下载体验与作品展示；详见 [RIGHTS.md](docs/RIGHTS.md)。第三方组件许可见 [THIRD_PARTY_NOTICES.txt](docs/THIRD_PARTY_NOTICES.txt)。
-
-English: A four-player browser-based riichi mahjong prototype by Fin. The portable build includes a Node.js room server for local-network play. Four human players are required; no bots are included. Node.js 24 LTS is required on the host computer only.
+作者：Fin / [picapica2025](https://github.com/picapica2025)。採用 AI 輔助開發。[作品使用範圍](docs/RIGHTS.md) · [插畫紀錄](docs/ARTWORK.md) · [第三方聲明](docs/THIRD_PARTY_NOTICES.txt)

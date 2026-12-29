@@ -1,3 +1,5 @@
+import { scoreHand } from "./riichi-score.ts";
+
 export type Tile = { id: number; type: number; red?: boolean };
 export type Meld = {
   kind: "chi" | "pon" | "kan";
@@ -8,6 +10,12 @@ export type Meld = {
 export type Discard = { tile: Tile; riichi?: boolean; called?: boolean };
 export type Player = {
   seat: number;
+  bot?: boolean;
+  flowers?: Tile[];
+  missingSuit?: number;
+  wins?: number;
+  knocked?: boolean;
+  missed?: boolean;
   name: string;
   token: string;
   score: number;
@@ -30,6 +38,9 @@ export type ResultWinner = {
   fu: number;
   points: number;
   yaku: string[];
+  tile?: Tile;
+  from?: number;
+  hand?: Tile[];
 };
 export type RoundResult = {
   kind: "ron" | "tsumo" | "draw";
@@ -38,8 +49,18 @@ export type RoundResult = {
   winners: ResultWinner[];
   tenpaiSeats?: number[];
   dealerContinues: boolean;
+  deltas?: number[];
+  adjustments?: string[];
+  manual?: boolean;
 };
 export type Game = {
+  handId?: string;
+  indicator?: Tile;
+  decisionNumber?: number;
+  proposal?: {
+    seat:number; payments:number[]; reason:string; confirmed:number[];
+    from?:number; tile?:Tile; repeat:boolean;
+  };
   round: number;
   dealer: number;
   honba: number;
@@ -50,7 +71,7 @@ export type Game = {
   doraReserve: Tile[];
   uraIndicators: Tile[];
   current: number;
-  phase: "draw" | "discard" | "claim" | "round-end" | "game-end";
+  phase: "exchange" | "missing" | "draw" | "discard" | "claim" | "round-end" | "game-end";
   turn: number;
   lastDrawnId?: number;
   lastDiscard?: { tile: Tile; from: number };
@@ -58,9 +79,21 @@ export type Game = {
   claimResponses: Record<string, ClaimOption | null>;
   claimDeadline?: number;
   message: string;
+  exchange?: Record<string, number[]>;
+  exchangeStep?: number;
+  choices?: Record<string, number>;
+  wins?: ResultWinner[];
+  startScores?: number[];
+  adjustments?: string[];
+  afterKan?: boolean;
+  afterFlower?: boolean;
+  robKan?: boolean;
+  visibleCounts?: number[];
+  completed?: number;
   result?: RoundResult;
 };
 export type RoomState = {
+  rules?: import("./variants.ts").Rules;
   code: string;
   status: "lobby" | "playing" | "round-end" | "game-end";
   hostSeat: number;
@@ -71,7 +104,7 @@ export type RoomState = {
 export type ClientAction =
   | { type: "start" }
   | { type: "draw" }
-  | { type: "discard"; tileId: number; riichi?: boolean }
+  | { type: "discard"; tileId: number; riichi?: boolean; knock?:boolean }
   | { type: "claim"; kind: ClaimOption["kind"]; consumeIds?: number[] }
   | { type: "pass" }
   | { type: "tsumo" }
@@ -90,7 +123,7 @@ export class GameError extends Error {
 
 const WINDS = ["東", "南", "西", "北"];
 
-function randomInt(max: number) {
+export function randomInt(max: number) {
   const value = new Uint32Array(1);
   crypto.getRandomValues(value);
   return value[0] % max;
@@ -115,11 +148,11 @@ function makeDeck() {
   return deck;
 }
 
-function sortTiles(tiles: Tile[]) {
+export function sortTiles(tiles: Tile[]) {
   return [...tiles].sort((a, b) => a.type - b.type || Number(b.red) - Number(a.red) || a.id - b.id);
 }
 
-function countsFor(tiles: Tile[]) {
+export function countsFor(tiles: Tile[]) {
   const counts = Array.from({ length: 34 }, () => 0);
   tiles.forEach((tile) => {
     counts[tile.type] += 1;
@@ -172,7 +205,7 @@ function isChiitoitsu(tiles: Tile[], openMelds: number) {
   return counts.filter((count) => count === 2).length === 7;
 }
 
-function isKokushi(tiles: Tile[], openMelds: number) {
+export function isKokushi(tiles: Tile[], openMelds: number) {
   if (openMelds || tiles.length !== 14) return false;
   const terminals = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
   const counts = countsFor(tiles);
@@ -223,156 +256,11 @@ function canAnkan(state: RoomState, player: Player, tileType: number) {
   ));
 }
 
-function isTerminalOrHonor(type: number) {
-  return type >= 27 || type % 9 === 0 || type % 9 === 8;
-}
-
-function doraType(indicator: number) {
-  if (indicator < 27) {
-    const base = Math.floor(indicator / 9) * 9;
-    return base + ((indicator % 9 + 1) % 9);
-  }
-  if (indicator <= 30) return 27 + ((indicator - 27 + 1) % 4);
-  return 31 + ((indicator - 31 + 1) % 3);
-}
-
-function allTiles(player: Player, concealed: Tile[]) {
-  return [...concealed, ...player.melds.flatMap((meld) => meld.tiles)];
-}
-
-function scoreHand(
-  player: Player,
-  concealed: Tile[],
-  game: Game,
-  options: { tsumo: boolean },
-) {
-  const yaku: string[] = [];
-  const menzen = player.melds.every((meld) => !meld.open);
-  const all = allTiles(player, concealed);
-  let baseHan = 0;
-  let yakuman = false;
-
-  if (isKokushi(concealed, player.melds.length)) {
-    yaku.push("國士無雙");
-    baseHan = 13;
-    yakuman = true;
-  } else if (isChiitoitsu(concealed, player.melds.length)) {
-    yaku.push("七對子");
-    baseHan += 2;
-  }
-  if (player.riichi) {
-    yaku.push("立直");
-    baseHan += 1;
-  }
-  if (player.ippatsu && player.riichi) {
-    yaku.push("一發");
-    baseHan += 1;
-  }
-  if (options.tsumo && menzen) {
-    yaku.push("門前清自摸和");
-    baseHan += 1;
-  }
-  if (all.every((tile) => !isTerminalOrHonor(tile.type))) {
-    yaku.push("斷么九");
-    baseHan += 1;
-  }
-
-  const shape = standardShape(concealed, player.melds.length);
-  const closedGroups = shape?.groups ?? [];
-  const tripletTypes = [
-    ...closedGroups.filter((group) => group.kind === "triplet").map((group) => group.type),
-    ...player.melds.filter((meld) => meld.kind !== "chi").map((meld) => meld.tiles[0].type),
-  ];
-  const seatWind = 27 + ((player.seat - game.dealer + 4) % 4);
-  const valueTypes = [27, seatWind, 31, 32, 33];
-  tripletTypes.forEach((type) => {
-    if (type === 27) {
-      yaku.push("場風 東");
-      baseHan += 1;
-    }
-    if (type === seatWind) {
-      yaku.push(`自風 ${WINDS[type - 27]}`);
-      baseHan += 1;
-    }
-    if (type >= 31) {
-      yaku.push(`役牌 ${["白", "發", "中"][type - 31]}`);
-      baseHan += 1;
-    }
-  });
-
-  const allTriplets = Boolean(shape) && closedGroups.every((group) => group.kind === "triplet") && player.melds.every((meld) => meld.kind !== "chi");
-  if (allTriplets) {
-    yaku.push("對對和");
-    baseHan += 2;
-  }
-
-  if (menzen && closedGroups.length > 0) {
-    const sequenceStarts = closedGroups.filter((group) => group.kind === "sequence").map((group) => group.type);
-    if (sequenceStarts.some((type, index) => sequenceStarts.indexOf(type) !== index)) {
-      yaku.push("一盃口");
-      baseHan += 1;
-    }
-  }
-
-  const suits = new Set(all.filter((tile) => tile.type < 27).map((tile) => Math.floor(tile.type / 9)));
-  const hasHonors = all.some((tile) => tile.type >= 27);
-  if (suits.size === 1 && all.some((tile) => tile.type < 27)) {
-    if (hasHonors) {
-      yaku.push("混一色");
-      baseHan += menzen ? 3 : 2;
-    } else {
-      yaku.push("清一色");
-      baseHan += menzen ? 6 : 5;
-    }
-  }
-
-  if (baseHan === 0) return null;
-  let dora = 0;
-  const doraTypes = game.doraIndicators.map((tile) => doraType(tile.type));
-  all.forEach((tile) => {
-    dora += doraTypes.filter((type) => type === tile.type).length;
-    if (tile.red) dora += 1;
-  });
-  if (player.riichi) {
-    const uraTypes = game.uraIndicators.slice(0, game.doraIndicators.length).map((tile) => doraType(tile.type));
-    all.forEach((tile) => {
-      dora += uraTypes.filter((type) => type === tile.type).length;
-    });
-  }
-  if (dora) yaku.push(`寶牌 ${dora}`);
-  const han = yakuman ? 13 : baseHan + dora;
-
-  let fu = isChiitoitsu(concealed, player.melds.length) ? 25 : 20;
-  if (fu !== 25) {
-    if (!options.tsumo && menzen) fu += 10;
-    if (options.tsumo) fu += 2;
-    if (shape && valueTypes.includes(shape.pair)) fu += 2;
-    closedGroups.filter((group) => group.kind === "triplet").forEach((group) => {
-      fu += isTerminalOrHonor(group.type) ? 8 : 4;
-    });
-    player.melds.filter((meld) => meld.kind !== "chi").forEach((meld) => {
-      const terminal = isTerminalOrHonor(meld.tiles[0].type);
-      const multiplier = meld.kind === "kan" ? 4 : 1;
-      fu += (terminal ? 4 : 2) * multiplier * (meld.open ? 1 : 2);
-    });
-    fu = Math.max(30, Math.ceil(fu / 10) * 10);
-  }
-
-  let basic: number;
-  if (han >= 13) basic = 8000;
-  else if (han >= 11) basic = 6000;
-  else if (han >= 8) basic = 4000;
-  else if (han >= 6) basic = 3000;
-  else if (han >= 5 || (han === 4 && fu >= 40) || (han === 3 && fu >= 70)) basic = 2000;
-  else basic = Math.min(2000, fu * 2 ** (han + 2));
-  return { han, fu, basic, yaku };
-}
-
 function ceil100(value: number) {
   return Math.ceil(value / 100) * 100;
 }
 
-function chiOptions(hand: Tile[], tile: Tile) {
+export function chiOptions(hand: Tile[], tile: Tile) {
   if (tile.type >= 27) return [] as ClaimOption[];
   const rank = tile.type % 9;
   const base = Math.floor(tile.type / 9) * 9;
@@ -439,6 +327,8 @@ function startRound(state: RoomState, round: number, dealer: number, honba: numb
   });
   state.status = "playing";
   state.game = {
+    handId: crypto.randomUUID(),
+    startScores: state.players.map(player => player.score),
     round,
     dealer,
     honba,
@@ -530,6 +420,7 @@ function finishDraw(state: RoomState) {
   game.result = {
     kind: "draw",
     title: "荒牌流局",
+    deltas: game.startScores?.map((score,i) => state.players[i].score - score),
     message: tenpaiSeats.length ? `聽牌：${tenpaiSeats.map((seat) => state.players[seat].name).join("、")}` : "四家皆未聽牌",
     winners: [],
     tenpaiSeats,
@@ -551,10 +442,12 @@ function finishRon(state: RoomState, winnerSeats: number[], discarder: number) {
     const payment = points + game.honba * 300;
     player.score += payment;
     state.players[discarder].score -= payment;
-    winners.push({ seat, han: score.han, fu: score.fu, points: payment, yaku: score.yaku });
+    winners.push({ seat, han: score.han, fu: score.fu, points: payment, yaku: score.yaku,
+      tile, from: discarder, hand: sortTiles([...player.hand, tile]) });
   });
   if (game.riichiSticks) {
     state.players[winnerSeats[0]].score += game.riichiSticks * 1000;
+    winners[0].points += game.riichiSticks * 1000;
     game.riichiSticks = 0;
   }
   const dealerContinues = winnerSeats.includes(game.dealer);
@@ -562,6 +455,7 @@ function finishRon(state: RoomState, winnerSeats: number[], discarder: number) {
   game.result = {
     kind: "ron",
     title: winnerSeats.length > 1 ? "多人榮和" : "榮和",
+    deltas: game.startScores?.map((score,i) => state.players[i].score - score),
     message: `${winnerSeats.map((seat) => state.players[seat].name).join("、")} 和了 ${state.players[discarder].name} 的牌`,
     winners,
     dealerContinues,
@@ -583,14 +477,17 @@ function finishTsumo(state: RoomState, seat: number) {
     player.score -= payment;
     total += payment;
   });
-  winner.score += total + game.riichiSticks * 1000;
+  total += game.riichiSticks * 1000;
+  winner.score += total;
   game.riichiSticks = 0;
   game.phase = "round-end";
   game.result = {
     kind: "tsumo",
     title: "自摸",
     message: `${winner.name} 自摸，${score.han}番 ${score.fu}符`,
-    winners: [{ seat, han: score.han, fu: score.fu, points: total, yaku: score.yaku }],
+    winners: [{ seat, han: score.han, fu: score.fu, points: total, yaku: score.yaku,
+      tile: winner.hand.find(t => t.id === game.lastDrawnId), hand: sortTiles(winner.hand) }],
+    deltas: game.startScores?.map((score,i) => state.players[i].score - score),
     dealerContinues: seat === game.dealer,
   };
   game.message = game.result.message;
@@ -600,14 +497,12 @@ function finishTsumo(state: RoomState, seat: number) {
 function resolveClaims(state: RoomState) {
   const game = state.game as Game;
   const last = game.lastDiscard as { tile: Tile; from: number };
-  const ronSeats = Object.entries(game.claimResponses)
-    .filter(([, response]) => response?.kind === "ron")
-    .map(([seat]) => Number(seat));
+  const orderedSeats = [1, 2, 3].map((offset) => (last.from + offset) % 4);
+  const ronSeats = orderedSeats.filter(seat => game.claimResponses[seat]?.kind==="ron");
   if (ronSeats.length) {
     finishRon(state, ronSeats, last.from);
     return;
   }
-  const orderedSeats = [1, 2, 3].map((offset) => (last.from + offset) % 4);
   let chosenSeat: number | undefined;
   let chosen: ClaimOption | undefined;
   for (const kind of ["kan", "pon", "chi"] as const) {
@@ -636,11 +531,13 @@ function resolveClaims(state: RoomState) {
     candidate.ippatsu = false;
   });
   game.current = chosenSeat;
+  game.lastDiscard = undefined;
   game.claimOptions = {};
   game.claimResponses = {};
   game.claimDeadline = undefined;
   game.lastDrawnId = undefined;
   if (chosen.kind === "kan") {
+    game.afterKan = true;
     const replacement = game.rinshan.pop();
     if (!replacement) throw new GameError("嶺上牌已用完");
     game.wall.pop(); // The live-wall tail seals the dead wall and cannot be drawn again.
@@ -668,7 +565,7 @@ function recordClaimResponse(state: RoomState, seat: number, response: ClaimOpti
   game.claimResponses[String(seat)] = response;
 }
 
-function availableForSeat(state: RoomState, seat: number) {
+export function availableForSeat(state: RoomState, seat: number) {
   const game = state.game;
   if (!game) return [] as Array<Record<string, unknown>>;
   if (game.phase === "claim") {
@@ -680,7 +577,7 @@ function availableForSeat(state: RoomState, seat: number) {
   if (game.phase === "draw") return [{ type: "draw", label: "摸牌" }];
   if (game.phase !== "discard") return [];
   const actions: Array<Record<string, unknown>> = [{ type: "discard", label: "打出" }];
-  if (isWinning(player.hand, player.melds) && scoreHand(player, player.hand, game, { tsumo: true })) actions.push({ type: "tsumo", label: "自摸" });
+  if (game.lastDrawnId!==undefined && isWinning(player.hand, player.melds) && scoreHand(player, player.hand, game, { tsumo: true })) actions.push({ type: "tsumo", label: "自摸" });
   if (!player.riichi && player.melds.every((meld) => !meld.open) && player.score >= 1000) {
     const riichiTileIds = player.hand.filter((tile) => isTenpai(player.hand.filter((candidate) => candidate.id !== tile.id), player.melds)).map((tile) => tile.id);
     if (riichiTileIds.length) actions.push({ type: "riichi", label: "立直", tileIds: riichiTileIds });
@@ -753,6 +650,7 @@ export function applyAction(state: RoomState, token: string, action: ClientActio
   if (game.current !== player.seat) throw new GameError("現在不是你的回合");
   if (action.type === "draw") {
     if (game.phase !== "draw") throw new GameError("現在不能摸牌");
+    game.afterKan=false;
     if (!game.wall.length) {
       finishDraw(state);
       return state;
@@ -772,6 +670,7 @@ export function applyAction(state: RoomState, token: string, action: ClientActio
   }
   if (action.type === "ankan") {
     if (!canAnkan(state, player, action.tileType)) throw new GameError("目前不能暗槓：需要摸牌後、保留立直聽牌與拆法，且牌山仍可補牌");
+    game.afterKan=true;
     const tiles = player.hand.filter((tile) => tile.type === action.tileType);
     player.hand = player.hand.filter((tile) => tile.type !== action.tileType);
     player.melds.push({ kind: "kan", tiles, from: player.seat, open: false });
@@ -808,6 +707,7 @@ export function applyAction(state: RoomState, token: string, action: ClientActio
     player.hand = player.hand.filter((candidate) => candidate.id !== tile.id);
     player.discards.push({ tile, riichi: Boolean(action.riichi) });
     game.turn += 1;
+    game.afterKan=false;
     game.lastDrawnId = undefined;
     game.lastDiscard = { tile, from: player.seat };
     game.claimOptions = claimOptionsFor(state, player.seat, tile);

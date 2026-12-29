@@ -1,15 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
-
-const source = await readFile(new URL("../lib/riichi.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-});
-const { applyAction, createLobby, GameError, isWinning, joinLobby, publicView } = await import(
-  `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`
-);
+import { applyAction, createLobby, GameError, isWinning, joinLobby, publicView } from "../lib/riichi.ts";
 
 const waitingTypes = [2, 3, 5, 6, 7, 11, 12, 13, 23, 24, 25, 10, 10];
 const token = (seat) => `player-${seat}`;
@@ -314,4 +305,35 @@ test("distinct tokens sharing a nickname occupy distinct seats", () => {
   joinLobby(state, "Same name", token(1));
   assert.equal(state.players.length, 2);
   assert.equal(state.players[1].token, token(1));
+});
+
+import {scoreHand} from "../lib/riichi-score.ts";
+function evaluate(types,tsumo=false,extra={}){
+  const {state,tiles}=fixture();
+  const p=state.players[1];
+  p.hand=tiles(types);
+  state.game.lastDrawnId=p.hand.at(-1).id;
+  return scoreHand(p,p.hand,{...state.game,doraIndicators:[],...extra},{tsumo});
+}
+test("平和兩面榮和 30 符、自摸 20 符；單騎只靠寶牌不算役",()=>{
+  const tiles=[0,1,2,12,13,14,23,24,25,4,4,5,6,7];
+  const ron=evaluate(tiles);
+  assert.deepEqual(ron,{han:1,fu:30,basic:240,yaku:["平和"]});
+  const tsumo=evaluate(tiles,true);
+  assert.equal(tsumo.han,2);
+  assert.equal(tsumo.fu,20);
+  assert.equal(evaluate([0,1,2,12,13,14,23,24,25,5,6,7,4,4],false,{doraIndicators:[{type:3}]}),null);
+});
+test("取較高得點的二盃口拆法，不和七對子重計；三色同順和一氣通貫",()=>{
+  const two=evaluate([0,0,1,1,2,2,12,12,13,13,14,14,27,27]);
+  assert.ok(two.yaku.includes("二盃口"));
+  assert.ok(!two.yaku.includes("七對子"));
+  assert.ok(evaluate([0,1,2,9,10,11,18,19,20,2,3,4,31,31]).yaku.includes("三色同順"));
+  assert.ok(evaluate([0,1,2,3,4,5,6,7,8,21,22,23,27,27]).yaku.includes("一氣通貫"));
+});
+test("三暗刻和四暗刻分辨榮和完成的刻子，國士無雙只算役滿",()=>{
+  const types=[2,2,2,4,4,4,11,11,11,1,1,19,19,19];
+  assert.ok(evaluate(types,false).yaku.includes("三暗刻"));
+  assert.deepEqual(evaluate(types,true).yaku,["四暗刻"]);
+  assert.deepEqual(evaluate([0,8,9,17,18,26,27,28,29,30,31,32,33,33],true).yaku,["國士無雙"]);
 });

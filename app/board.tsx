@@ -1,0 +1,275 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { RoomView } from "../lib/game";
+import type { Tile } from "../lib/riichi";
+import { editions, suits, tileText, units, winds } from "../lib/variants";
+import { Brand, RulesSummary, Notice } from "./hall";
+import { MeldView, TileFace, tileName } from "./tiles";
+
+type Seat = RoomView["players"][number];
+type Props = {
+  room:RoomView; copied:boolean; busy:boolean; error:string; connection:string;
+  copy:()=>void; send:(action:Record<string,unknown>)=>Promise<boolean|undefined>;
+};
+const signed = (n: number) => (n>0?"+":"")+n.toLocaleString("zh-TW");
+
+function Exposed({p}:{p:Seat}) {
+  if (!p.melds.length && !p.flowers?.length) return null;
+  return <div className="exposed">
+    {p.melds.map((m,i)=><MeldView meld={m} key={i}/>)}
+    {!!p.flowers?.length && <span className="bouquet">{p.flowers.map(t=><TileFace tile={t} key={t.id} compact/>)}</span>}
+  </div>;
+}
+
+function Player({p,active}:{p:Seat;active:boolean}) {
+  return <div className={"player-label"+(active?" active":"")}>
+    <span className="wind-badge">{p.wind}</span>
+    <div><strong>{p.name}{p.bot && <small>電腦</small>}</strong>
+      <span>{p.score.toLocaleString("zh-TW")} 點
+        {p.riichi && "・立直"}
+        {p.knocked && (p.missed?"・停胡":"・敲聽")}
+        {p.ready && "・已選"}
+        {p.missingSuit!==undefined && "・缺"+suits[p.missingSuit]}
+        {!!p.wins && "・胡"+p.wins}
+      </span>
+    </div>
+  </div>;
+}
+
+function Pool({p,side,current,highlight,expanded=false}:{
+  p:Seat; side:string; current:boolean; highlight?:number; expanded?:boolean;
+}) {
+  const visible=p.discards.filter(d=>expanded || !d.called);
+  const cut=expanded ? 0 : Math.max(0,visible.length-12);
+  return <section className={"pool "+side} aria-label={p.wind+"家牌河"}>
+    <Player p={p} active={current}/>
+    {(expanded || side!=="south") && <Exposed p={p}/>}
+    <div className="discards">
+      {cut>0 && <small>另 {cut} 張</small>}
+      {visible.slice(cut).map(d=><span key={d.tile.id}
+        className={[d.tile.id===highlight && "latest",d.riichi && "declared",d.called && "taken"].filter(Boolean).join(" ")}>
+        <TileFace tile={d.tile} compact/>
+      </span>)}
+      {!visible.length && <small>{expanded?"尚未出牌":p.handCount+" 張暗牌"}</small>}
+    </div>
+  </section>;
+}
+
+function Clock({until}:{until:number}) {
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),250);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  return <span className="timer">{Math.max(0,Math.ceil((until-now)/1000))} 秒</span>;
+}
+
+function Adjudication({room,send,busy,error,connection}:Props) {
+  const proposal=room.game!.proposal!, winner=room.players[proposal.seat];
+  const self=proposal.seat===room.viewerSeat;
+  const [reason,explain]=useState("");
+  const [repeat,keepDealer]=useState(false);
+  const [payments,edit]=useState(["","","",""]);
+  const draft=!proposal.payments.length;
+  const valid=reason.trim() && payments.every((v,i)=>i===winner.seat || (/^\d+$/.test(v) && Number(v)<=100000));
+  const total=(draft?payments.map(Number):proposal.payments).reduce((sum,n)=>sum+n,0);
+  return <div className="veil"><section className="score-card" role="dialog" aria-modal="true" aria-label="自由桌核分">
+    <h2>{winner.name} {proposal.from===undefined?"報自摸":"胡 "+room.players[proposal.from].name+" 的牌"}</h2>
+    <p>自由桌 · {proposal.tile && (proposal.from===undefined?"自摸 ":"胡牌 ")+tileName(proposal.tile)}</p>
+    <div className="tiles-line">{proposal.hand.map(t=><TileFace tile={t} compact key={t.id}/>)}
+      {proposal.from!==undefined && proposal.tile && <TileFace tile={proposal.tile} compact selected/>}
+    </div>
+    <Exposed p={winner}/>
+    {draft && !self ? <p>等候報胡者填寫分數，暫停行牌。</p> : <div className="settlement">
+      {draft?<label>胡牌說明<input maxLength={36} value={reason} placeholder="例如：清一色，自摸各付 8 點" onChange={e=>explain(e.target.value)}/></label>:<p>{proposal.reason}</p>}
+      {room.players.filter(q=>q.seat!==winner.seat).map(q=>
+        <label key={q.seat}>{q.wind}家 {q.name} 支付
+          {draft?<input type="number" min="0" max="100000" inputMode="numeric" placeholder="0" value={payments[q.seat]}
+            onChange={e=>edit(payments.map((v,i)=>q.seat===i?e.target.value:v))}/>:<b>{proposal.payments[q.seat]} 點</b>}
+        </label>)}
+      <p>{winner.name} 合計 +{total} 點</p>
+      {draft?<label><input type="checkbox" checked={repeat} onChange={e=>keepDealer(e.target.checked)}/>本局連莊</label>:
+        <p>{proposal.repeat?"連莊":"輪莊"} · 已確認 {proposal.confirmed.length} / 4</p>}
+    </div>}
+    <Notice error={error} connection={connection}/>
+    <div className="entry-actions">
+      {room.availableActions.map(a=><button key={a.type} className={a.type==="reject"?"quiet-button":"primary-button"}
+        disabled={busy || (a.type==="propose" && !valid)}
+        onClick={()=>send(a.type==="propose"?{type:a.type,reason,repeat,payments:payments.map(Number)}:{type:a.type})}>
+        {a.label}
+      </button>)}
+    </div>
+  </section></div>;
+}
+
+function Result({room,send,busy,error,connection}:Props) {
+  const g=room.game!, result=g.result!;
+  const end=room.status==="game-end", host=room.viewerSeat===room.hostSeat;
+  return <div className="veil"><section className="score-card" role="dialog" aria-modal="true" aria-label="結算">
+    <div className="score-title"><span className="brand-seal">{result.kind==="draw"?"流":"和"}</span>
+      <div><p>{room.rules.manual?"自由桌":editions[room.rules.id].label} / 第 {g.round+1} 局</p>
+      <h2>{end?"全場結束":result.title}</h2></div></div>
+    <p>{result.message}</p>
+    <div className="ranking">
+      <div className="rank-labels"><span/><span>牌友</span><span>本局</span><span>總分</span></div>
+      {[...room.players].sort((a,b)=>b.score-a.score).map((p,i)=>
+        <div key={p.seat}><i>{i+1}</i><strong>{p.name}{room.viewerSeat===p.seat?"（你）":""}</strong>
+          <span>{result.deltas && signed(result.deltas[p.seat])}</span>
+          <b>{p.score.toLocaleString("zh-TW")} 點</b>
+        </div>)}
+    </div>
+    {!!result.winners.length && <details open={result.winners.length<=3}><summary>胡牌明細（{result.winners.length}）</summary>
+      {result.winners.map((w,i)=><article key={i}>
+        <b>{room.players[w.seat].name}　{result.manual?"四家確認":w.han+units(room.rules)}{w.fu>0?" "+w.fu+"符":""}　+{w.points.toLocaleString("zh-TW")} 點</b>
+        <p>{w.from!==undefined && room.players[w.from].name+" 放銃　"}{w.yaku.join("、")}</p>
+        {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} compact/>)}</div>}
+        <Exposed p={room.players[w.seat]}/>
+      </article>)}
+    </details>}
+    {!!result.adjustments?.length && <details><summary>槓分與流局結算</summary>
+      {result.adjustments.map((item,i)=><p key={i}>{item}</p>)}</details>}
+    <Notice error={error} connection={connection}/>
+    <div className="entry-actions">
+      <button autoFocus className="primary-button" disabled={!host||busy}
+        onClick={()=>send({type:end?"rematch":"next-round"})}>
+        {host?(end?"原房再開一場":"下一局"):"等待房主"}
+      </button>
+      <a className="quiet-button" href="/">返回大廳</a>
+    </div>
+  </section></div>;
+}
+
+export function Board(props:Props) {
+  const {room,send,busy,error,connection,copy,copied}=props;
+  const g=room.game!, r=room.rules, actions=room.availableActions, me=room.players[room.viewerSeat!];
+  const [selection,select]=useState<number[]>([]);
+  const [panel,setPanel]=useState<"rules"|"rivers">("rules");
+  const dialog=useRef<HTMLDialogElement>(null);
+  const pending=actions.filter(c=>c.type==="claim");
+  const declare=actions.find(c=>c.type==="declare");
+  const [confirmPrompt,confirm]=useState<string>();
+  const showing=!!confirmPrompt && confirmPrompt===room.prompt;
+  useEffect(()=>{
+    if (g.proposal || g.result) dialog.current?.close();
+  },[g.proposal,g.result]);
+  const discard=actions.find(c=>c.type==="discard");
+  const riichi=actions.find(c=>c.type==="riichi");
+  const knock=actions.find(c=>c.type==="knock");
+  const exchange=actions.some(c=>c.type==="exchange");
+  const missing=actions.some(c=>c.type==="missing");
+  const setup=g.phase==="exchange" || g.phase==="missing";
+  const hand=me.hand ?? [];
+  const picked=hand.filter(t=>selection.includes(t.id));
+  const selected=picked[0];
+  const hasMissing=me.missingSuit!==undefined && hand.some(t=>Math.floor(t.type/9)===me.missingSuit);
+  const isDealerTurn=g.current===me.seat && !setup && g.phase!=="claim";
+  const playable=(t:Tile)=>{
+    if (exchange) return !selected || selection.includes(t.id) ||
+      (selection.length<3 && Math.floor(selected.type/9)===Math.floor(t.type/9));
+    return !!discard && (!discard.tileIds || discard.tileIds.includes(t.id));
+  };
+  const play=async (action:Record<string,unknown>)=>{
+    const ok=await send(action);
+    if (ok) select([]);
+  };
+  const rotate=(n:number)=>room.players[(me.seat+n)%4];
+  const inPlay=g.phase==="draw" || g.phase==="discard";
+  const open=(p:"rules"|"rivers")=>{setPanel(p);dialog.current?.showModal();};
+  const round=r.id==="riichi" || r.id==="mcr" ? winds[Math.floor(g.round/4)]+(g.round%4+1)+"局" : "第 "+(g.round+1)+" 局";
+  const message=exchange ? "請選同門三張" : missing ? "選一門定缺" : setup ? "已鎖定，等待其他人" :
+    pending.length || (declare && g.phase==="claim") ? "要這張牌嗎？" : g.phase==="claim" ? "等待其他人回應" :
+    r.id==="battle" && me.wins ? "已胡，觀戰中" : isDealerTurn ?
+      g.phase==="draw"?"輪到你摸牌":hasMissing?"先打缺門的牌":me.missed?"本局停胡，只可摸切":me.wins||me.riichi||me.knocked?"只可摸切或胡牌":knock?"可敲聽，請選牌":"請選一張牌" :
+      "等待 "+room.players[g.current].name;
+  return <main className="game-shell">
+    <header className="mast game-nav"><Brand/><div className="nav-actions">
+      <button className="text-button" onClick={()=>open("rules")}>{r.manual?"自由桌":r.id==="custom"?"自訂":editions[r.id].label}房規</button>
+      <button className="quiet-button" onClick={copy}>{copied?"已分享":room.code}</button>
+    </div></header>
+    <div className="table-wrap">
+      <section className="felt" aria-label="四人麻將桌">
+        {["south","east","north","west"].map((side,offset)=>
+          <Pool p={rotate(offset)} key={side} side={side} current={inPlay && g.current===rotate(offset).seat}
+            highlight={g.lastDiscard?.tile.id}/>
+        )}
+        <section className="table-center">
+          <h2>{round}</h2>
+          <span>剩 <b>{g.wallCount}</b> 張</span>
+          {!!g.doraIndicators.length &&
+            <><small>{g.honba} 本場　供託 {g.riichiSticks}</small>
+            <div className="dora-row"><small>寶牌指示</small>{g.doraIndicators.map(t=><TileFace tile={t} key={t.id} compact/>)}</div></>}
+          {r.id==="taiwan" && <small>連莊 {g.honba} 次</small>}
+          {g.indicator && <div className="dora-row"><small>翻牌</small><TileFace tile={g.indicator} compact/>
+            <small>百搭</small><TileFace tile={{id:-1,type:r.joker}} compact/></div>}
+          {g.lastDiscard && <div className="last-tile">
+            <span>{room.players[g.lastDiscard.from].wind}家<br/>{tileName(g.lastDiscard.tile)}</span>
+            <TileFace tile={g.lastDiscard.tile}/>
+          </div>}
+          {setup && <p>{g.phase==="exchange"?"換三張":"定缺"}　{room.players.filter(p=>p.ready).length}/4</p>}
+        </section>
+        <div className="ticker"><span>{g.message}</span>
+          <button onClick={()=>open("rivers")}>看完整牌河</button>
+        </div>
+      </section>
+      <section className="hand-dock">
+        <div className="hand-info">
+          <strong aria-live="polite">{message}</strong>
+          <span>{selected && !exchange ? "已選 "+tileName(selected) :
+            exchange ? picked.length+" / 3" : g.drawnId!==undefined && hand.some(t=>t.id===g.drawnId) ?
+            "摸到 "+tileName(hand.find(t=>t.id===g.drawnId)!) : me.wind+"家　"+me.handCount+" 張"}</span>
+          {g.phase==="claim" && g.claimDeadline && <Clock until={g.claimDeadline}/>}
+        </div>
+        <Exposed p={me}/>
+        <div className={"hand-row"+(hand.length>14?" long-hand":"")}>
+          {[...hand].sort((a,b)=>Number(a.id===g.drawnId)-Number(b.id===g.drawnId)).map((t,i)=>{
+            const chosen=selection.includes(t.id);
+            return <button key={t.id} className={"tile-button"+(t.id===g.drawnId?" drawn":"")+(hasMissing && me.missingSuit===Math.floor(t.type/9)?" to-clear":"")}
+              aria-label={"第"+(i+1)+"張，"+tileName(t)+(t.id===g.drawnId?"，剛摸到":"")}
+              disabled={busy || !playable(t)} aria-pressed={chosen}
+              onClick={()=>select(chosen ? selection.filter(id=>id!==t.id) : exchange ? [...selection,t.id] : [t.id])}>
+              <TileFace tile={t} selected={chosen} wildcard={r.joker===t.type}/>
+            </button>;
+          })}
+        </div>
+        <div className="action-bar">
+          {exchange && <><button className="quiet-button" disabled={busy||!picked.length} onClick={()=>select([])}>重選</button>
+            <button className="primary-button" disabled={busy||picked.length!==3} onClick={()=>play({type:"exchange",tileIds:selection})}>確認換牌</button></>}
+          {missing && suits.map((suit,i)=><button className="action-button" key={suit} disabled={busy}
+            onClick={()=>play({type:"missing",suit:i})}>缺{ suit }（{hand.filter(t=>Math.floor(t.type/9)===i).length}）</button>)}
+          {pending.map((c,i)=><button className={c.kind==="ron"?"gold-button":"action-button"} key={i}
+            disabled={busy} onClick={()=>play({type:"claim",kind:c.kind,consumeIds:c.consumeIds})}>{c.label}</button>)}
+          {(!!pending.length || actions.some(c=>c.type==="pass")) && <button className="quiet-button" disabled={busy} onClick={()=>play({type:"pass"})}>過</button>}
+          {declare && <button className="gold-button" disabled={busy}
+            onClick={()=>showing ? play({type:"declare"}) : confirm(room.prompt)}>{showing?"確認亮牌":declare.label}</button>}
+          {declare && showing && <><button className="quiet-button" onClick={()=>confirm(undefined)}>取消</button><span>亮牌後，另外三家會看到你的手牌。</span></>}
+          {actions.filter(c=>["draw","tsumo","ankan","added"].includes(c.type)).map(c=>
+            <button className={c.type==="tsumo"?"gold-button":c.type==="draw"?"primary-button":"action-button"}
+              key={c.type+":"+c.tileType} disabled={busy} onClick={()=>play({type:c.type,tileType:c.tileType})}>
+              {c.label}{c.type==="ankan" && r.id==="riichi" && c.tileType!==undefined ? " "+tileText(c.tileType) : ""}
+            </button>)}
+          {riichi?.tileIds?.includes(selected?.id ?? -1) &&
+            <button className="gold-button" disabled={busy} onClick={()=>play({type:"discard",tileId:selected.id,riichi:true})}>立直打出</button>}
+          {knock?.tileIds?.includes(selected?.id ?? -1) &&
+            <button className="gold-button" disabled={busy} onClick={()=>play({type:"discard",tileId:selected.id,knock:true})}>敲聽打出</button>}
+          {discard && <button className="primary-button" disabled={!selected || !playable(selected) || busy}
+            onClick={()=>play({type:"discard",tileId:selected.id})}>{selected?"打出 "+tileName(selected):"打出"}</button>}
+          {!actions.length && <span>{g.needsTick?"電腦出牌中…":setup?"四家選好後自動繼續":"牌局會自動同步"}</span>}
+        </div>
+        <Notice error={error} connection={connection}/>
+      </section>
+    </div>
+    <dialog className="table-dialog" ref={dialog}>
+      <div className="dialog-heading"><h2>{panel==="rules"?editions[r.id].label:"四家牌河"}</h2>
+        <button className="quiet-button" onClick={()=>dialog.current?.close()}>返回牌桌</button>
+      </div>
+      {panel==="rules"? <RulesSummary rules={r} full/> :
+        <><p>淡色是已被吃碰槓的牌，金框是最近一張。</p>
+        {room.players.map(p=><Pool p={p} key={p.seat} current={false} expanded side="history" highlight={g.lastDiscard?.tile.id}/>)}
+        {g.wins?.map((w,i)=><p key={i}>{room.players[w.seat].name}　
+          {w.from===undefined?"自摸":"胡 "+room.players[w.from].name} {w.tile && tileName(w.tile)}　+{w.points}</p>)}</>}
+    </dialog>
+    {g.proposal && <Adjudication {...props}/>}
+    {g.result && <Result {...props}/>}
+  </main>;
+}

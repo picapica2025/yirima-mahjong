@@ -4,15 +4,19 @@ import { fileURLToPath } from "node:url";
 import { dirname, extname, resolve, sep } from "node:path";
 import { networkInterfaces } from "node:os";
 import { randomBytes, randomUUID } from "node:crypto";
-import { applyAction, createLobby, GameError, joinLobby, publicView } from "./engine.mjs";
+import { existsSync } from "node:fs";
 
 const root = dirname(fileURLToPath(import.meta.url));
+// The packaged server is self-contained. In the source checkout Node can
+// also exercise the exact room endpoints before compiling the browser UI.
+const { applyAction, createLobby, GameError, joinLobby, publicView } =
+  await (existsSync(resolve(root,"engine.mjs")) ? import("./engine.mjs") : import("../lib/game.ts"));
 const webRoot = resolve(root, "web");
 const dataRoot = resolve(process.env.MAHJONG_DATA_DIR || resolve(root, "data"));
 const host = process.env.HOST || (process.argv.includes("--lan") ? "0.0.0.0" : "127.0.0.1");
 const port = Number(process.env.PORT || 3000);
 const locks = new Map();
-const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".zip": "application/zip", ".txt": "text/plain; charset=utf-8" };
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".zip": "application/zip", ".txt": "text/plain; charset=utf-8" };
 await mkdir(dataRoot, { recursive: true });
 
 async function serial(code, fn) {
@@ -73,7 +77,7 @@ const server = createServer(async (req, res) => {
         const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
         const code = [...randomBytes(6)].map((b) => alphabet[b % alphabet.length]).join("");
         const token = randomUUID();
-        const state = createLobby(code, name, token);
+        const state = createLobby(code, name, token, body.rules, body.practice);
         try { await save(code, { state, revision: 0 }, true); }
         catch (error) { if (error.code === "EEXIST") continue; throw error; }
         return json(res, 201, { token, room: publicView(state, token), revision: 0 });
@@ -86,7 +90,7 @@ const server = createServer(async (req, res) => {
       if (req.method === "GET") {
         const record = await load(code);
         if (!record) throw new GameError("找不到这个房间", 404);
-        return json(res, 200, { room: publicView(record.state, url.searchParams.get("token") || undefined), revision: record.revision });
+        return json(res, 200, { room: publicView(record.state, req.headers["x-mahjong-seat"] || url.searchParams.get("token") || undefined), revision: record.revision });
       }
       if (req.method === "POST") {
         const body = await bodyOf(req);
@@ -133,10 +137,17 @@ const server = createServer(async (req, res) => {
   }
 });
 
+export const stop = () => new Promise((done) => server.close(done));
+process.once("SIGINT", () => void stop());
+process.once("SIGTERM", () => void stop());
+if (process.send) process.on("message", message => {
+  if (message === "stop") void stop().then(()=>process.disconnect());
+});
 server.on("error", (error) => { console.error(error.code === "EADDRINUSE" ? `端口 ${port} 已被占用。关闭旧窗口，或使用 PORT 环境变量更换端口。` : error.message); process.exitCode = 1; });
 server.listen(port, host, () => {
   const address = server.address();
   const actualPort = address.port;
+  process.send?.({port:actualPort});
   console.log(`谐不压怔！一日麻！\n本机打开：http://localhost:${actualPort}`);
   if (host === "0.0.0.0") {
     for (const list of Object.values(networkInterfaces())) for (const item of list || []) {
@@ -146,3 +157,4 @@ server.listen(port, host, () => {
   }
   console.log("保持这个窗口开启。按 Ctrl+C 停止；牌局保存在 data 文件夹。禁止同时运行两个服务共用同一 data 目录。");
 });
+export {server};
