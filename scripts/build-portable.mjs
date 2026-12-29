@@ -17,6 +17,7 @@ for (const name of ["server.mjs", "start-windows.bat", "start-macos.command", "s
   if (name.endsWith(".sh") || name.endsWith(".command")) await chmod(resolve(output, name), 0o755);
 }
 for (const name of ["favicon.svg", "og.png", "mahjong-hall.jpg"]) await cp(resolve("public", name), resolve(output, "web", name));
+await cp(resolve("public", "parlor"), resolve(output, "web", "parlor"), {recursive: true});
 await cp("docs/PLAY.md", resolve(output, "README.md"));
 await cp("docs/RULES.md", resolve(output, "RULES.md"));
 await cp("docs/RIGHTS.md", resolve(output, "RIGHTS.md"));

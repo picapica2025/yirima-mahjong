@@ -1,0 +1,54 @@
+/* Generated from the verified Aseprite frame map. */
+.table-fx {display:none}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  [data-motion=on] .table-fx {
+    position:absolute;display:block;pointer-events:none;z-index:2;left:50%;top:50%;
+    width:var(--burst,112px);aspect-ratio:1;transform:translate(-50%,-50%);
+    background:url(/parlor/gilt.png?v=5) no-repeat;background-size:612.5% 510.576923%;
+    animation-timing-function:step-end;animation-fill-mode:both;opacity:0
+  }
+  .cast-tile {--burst:108px}
+  .stage-set+.stage-set {position:relative}
+  .style-stage {--burst:182px}
+  .score-title {--burst:103px}
+  .hand-dock {--burst:142px}
+  @media(max-width:660px) {.hand-dock {--burst:118px}}
+  .fx-cast {animation-name:gilt-cast;animation-duration:300ms}
+  @keyframes gilt-cast {
+    0% {opacity:1;background-position:0.281426% 0.351288%}
+    16.666667% {opacity:1;background-position:20.168856% 0.351288%}
+    33.333333% {opacity:1;background-position:40.056285% 0.351288%}
+    50% {opacity:1;background-position:59.943715% 0.351288%}
+    66.666667% {opacity:1;background-position:79.831144% 0.351288%}
+    83.333333% {opacity:1;background-position:99.718574% 0.351288%}
+    100% {opacity:0}
+  }
+  .fx-draw {animation-name:gilt-draw;animation-duration:350ms}
+  @keyframes gilt-draw {
+    0% {opacity:1;background-position:0.281426% 25.175644%}
+    14.285714% {opacity:1;background-position:20.168856% 25.175644%}
+    28.571429% {opacity:1;background-position:40.056285% 25.175644%}
+    42.857143% {opacity:1;background-position:59.943715% 25.175644%}
+    57.142857% {opacity:1;background-position:79.831144% 25.175644%}
+    71.428571% {opacity:1;background-position:99.718574% 25.175644%}
+    85.714286% {opacity:1;background-position:0.281426% 50%}
+    100% {opacity:0}
+  }
+  .fx-bloom {animation-name:gilt-bloom;animation-duration:650ms}
+  @keyframes gilt-bloom {
+    0% {opacity:1;background-position:20.168856% 50%}
+    7.692308% {opacity:1;background-position:40.056285% 50%}
+    15.384615% {opacity:1;background-position:59.943715% 50%}
+    23.076923% {opacity:1;background-position:79.831144% 50%}
+    30.769231% {opacity:1;background-position:99.718574% 50%}
+    38.461538% {opacity:1;background-position:0.281426% 74.824356%}
+    46.153846% {opacity:1;background-position:20.168856% 74.824356%}
+    53.846154% {opacity:1;background-position:40.056285% 74.824356%}
+    61.538462% {opacity:1;background-position:59.943715% 74.824356%}
+    69.230769% {opacity:1;background-position:79.831144% 74.824356%}
+    76.923077% {opacity:1;background-position:99.718574% 74.824356%}
+    84.615385% {opacity:1;background-position:0.281426% 99.648712%}
+    92.307692% {opacity:1;background-position:20.168856% 99.648712%}
+    100% {opacity:0}
+  }
+}

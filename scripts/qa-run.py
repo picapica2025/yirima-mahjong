@@ -12,13 +12,17 @@ PROJECT = "yiri-mahjong"
 SANDBOX = ROOT / "work" / "qa-multi-20261229"
 EVIDENCE = ROOT / "outputs"
 OUTPUTS = (".vinext", ".wrangler", "dist", "release", "public/downloads", "work",
-           "outputs", "node_modules", ".next", ".sites-runtime")
+           "outputs", "node_modules", ".next", ".sites-runtime", "public/parlor")
 
 
 def budget(files, mb, ram=None):
     cmd = [sys.executable, "-B", str(SYSTEM / "dev-resource-budget" / "check_budget.py")]
     for folder in OUTPUTS:
         cmd.extend(["--root", str(ROOT / folder)])
+    forge_out = Path.home() / "Documents/Codex/ToolTrials/AgentSpriteForge/1.1.3/out"
+    if forge_out.is_dir():
+        for folder in sorted(forge_out.glob("yiri-table-*")):
+            cmd.extend(["--root", str(folder)])
     cmd.extend(["--planned-files", str(files), "--planned-bytes", str(mb * 1048576)])
     if ram:
         cmd.extend(["--planned-ram-bytes", str(ram * 1048576)])
@@ -42,6 +46,9 @@ def run(kind):
     if ROOT.drive.lower() != "c:" or ROOT != Path.cwd().resolve():
         raise SystemExit("Use the project checkout on C:")
     scripts = {
+        "appearance": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/appearance.test.mjs"],
+        "sprites": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/sprites.test.mjs"],
+        "detail": ["node","--test","--test-isolation=none","--test-concurrency=1","--test-name-pattern=magnified artwork|printed pips","tests/sprites.test.mjs"],
         "preview": ["node", "scripts/preview-local.mjs", "--serve"],
         "ui": ["node", "scripts/preview-local.mjs"],
         "worker": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/worker.test.mjs"],
@@ -65,8 +72,10 @@ def run(kind):
         "portable": ["node", "--test", "--test-concurrency=1", "tests/portable.test.mjs"],
         "types": ["node", "node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "false"],
     }
-    cmd = scripts[kind]
-    before = budget(80, 12, {"portable": 256, "types": 512, "unit": 320}.get(kind))
+    preview_test = kind == "preview-test"
+    suite = "portable" if preview_test else kind
+    cmd = scripts[suite]
+    before = budget(80, 12, {"portable": 256, "types": 512, "unit": 320}.get(suite))
     print("Preflight OK:", before["observed_files"], before["observed_bytes"], flush=True)
     if not SANDBOX.exists():
         SANDBOX.mkdir()
@@ -82,7 +91,14 @@ def run(kind):
     run_id = "multi-" + kind + "-" + stamp
     report = EVIDENCE / (run_id + ".json")
     receipt = EVIDENCE / ("qa-retention-" + run_id + ".json")
-    proc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "MAHJONG_QA_DIR": str(SANDBOX)})
+    env = {**os.environ, "MAHJONG_QA_DIR": str(SANDBOX)}
+    if preview_test:
+        # Exercise the exact local preview produced by "ui", never an older release.
+        server = SANDBOX / "preview" / "server.mjs"
+        if server.resolve(strict=True) != server:
+            raise SystemExit("Unexpected preview path")
+        env["MAHJONG_TEST_SERVER"] = str(server)
+    proc = subprocess.run(cmd, cwd=ROOT, env=env)
     after = budget(5, 1)
     info = dict(project=PROJECT, kind=kind, exit=proc.returncode, start=before,
                 end=after, compressed=True, exceptions=[] if not proc.returncode else ["test failed"])

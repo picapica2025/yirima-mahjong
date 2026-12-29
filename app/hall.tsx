@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { RoomView } from "../lib/game";
 import { customChoices, deckSize, editions, preset, readRules, repeats, ruleIds, tileText, units, winds, type Rules, type RuleId } from "../lib/variants";
 import { TileFace } from "./tiles";
+import { StylePicker, appearance, useLook } from "./parlor";
 import { lines } from "../lib/american";
 
 import { regions, localMatches } from "../lib/regions";
@@ -142,9 +143,11 @@ export function Hall({name,onName,busy,error,options:r,change,create,ready}:Entr
     const ids=localMatches(value,area);
     if(ids.length && !ids.includes(r.id))select(ids[0]);
   };
-  return <main className="landing-shell">
+  const style=useLook();
+  return <main className="landing-shell" {...appearance(style.look)}>
     <header className="mast"><Brand/><div className="nav-actions">
       <span className="nav-note">免登入，連結入座</span>
+      <StylePicker {...style}/>
       <button className="quiet-button" disabled={!ready} onClick={()=>setJoining(!joining)} aria-expanded={joining}>
         {joining?"收起":"輸入房號"}
       </button>
@@ -227,8 +230,9 @@ export function Lobby({name,onName,busy,error,room,copy,copied,join,send,connect
 }) {
   const host=room.viewerSeat===room.hostSeat, guest=room.viewerSeat===null;
   const full=room.players.length===4;
-  return <main className="lobby-shell">
-    <header className="mast"><Brand/><span>免登入</span></header>
+  const style=useLook();
+  return <main className="lobby-shell" {...appearance(style.look)}>
+    <header className="mast"><Brand/><div className="nav-actions"><span className="nav-note">免登入</span><StylePicker {...style}/></div></header>
     <section className="waiting">
       <h1>{guest ? "朋友邀你打" : "已入座"}　{room.rules.manual?"自由桌":editions[room.rules.id].label}</h1>
       <p className="invitation">杨振山快来，就等你来玩了！</p>

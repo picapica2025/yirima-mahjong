@@ -163,43 +163,75 @@ html[data-portable] .downloads {display:none}
 .lobby-actions p {font-weight:700}
 .lobby-actions small {font-weight:400}
 
-/* Faces have their own em scale so that a pip keeps the same proportions
-   in the river, in a meld and at the user's preferred hand size. */
+/* Carved tiles. A readable label is the default until the atlas decodes. */
 .tile-face {
-  --size:48px;display:inline-flex;position:relative;flex-direction:column;align-items:center;justify-content:center;
+  --size:48px;display:inline-grid;position:relative;place-items:center;isolation:isolate;
   width:1em;height:1.39em;flex:none;font:900 var(--size)/1 var(--serif);vertical-align:middle;
-  background:linear-gradient(135deg,#fffef7 16%,#f9f2e1 80%,#f1e5cf);color:#202d34;
-  border:1px solid #cabfa6;border-radius:.115em;box-shadow:inset 0 -.065em #e5d8bc,0 .073em #ad976f,0 .12em .1em #251e1238;
-  padding-bottom:.075em;transition:transform .15s ease
+  background:linear-gradient(151deg,#fffffb 0%,#fffbee 53%,#f5ebd2);
+  color:#142c37;border-radius:.106em;
+  box-shadow:inset .018em .025em .025em #fff,inset -.02em -.045em .025em #d7c79f,
+    0 .055em #c5ad81,0 .102em var(--tile-edge,#1a6758),0 .15em .11em #030d0e70;
+  transition:transform .15s ease,box-shadow .15s ease;user-select:none
 }
-.tile-face b {font-size:.66em;line-height:1}
-.tile-man b,.tile-man strong {font-size:.52em;line-height:1.02}
-.tile-man strong,.face-33,.tile-flower {color:#a62322}
-.face-32,.face-35,.face-37,.face-39,.face-41,.tile-sou {color:#0b694d}
-.face-31 {color:#284b73}
-.tile-flower b {font-size:.6em}
-.tile-flower small {font-size:.28em}
-.tile-face.is-red,.tile-face.is-red b {color:#c42721}
-.tile-face.is-wild {border:2px solid #c68818}
-.wild-mark {position:absolute;left:-.2em;top:-.25em;font:700 .32em var(--sans);background:#f2c661;color:#4f270d;padding:1px 3px;border-radius:4px}
-.tile-face .rank {position:absolute;top:.12em;left:.18em;font:900 .32em/1 var(--sans)}
-.tile-face .suit-label {position:absolute;right:.18em;top:.08em;font:800 .32em/1 var(--serif)}
-.tile-pin {color:#153e78}
-.pips {display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:.82em;height:.84em;margin-top:.3em;align-items:center;justify-items:center}
-.pips i {display:block}
-.tile-pin .pips i {width:.23em;height:.23em;background:radial-gradient(circle,currentColor 21%,transparent 24% 38%,currentColor 41%);border-radius:50%}
-.tile-sou .pips i {width:.145em;height:.26em;border-radius:.04em;background:linear-gradient(currentColor 0 22%,#ebdcab 24% 31%,currentColor 34% 68%,#ebdcab 70% 78%,currentColor 80%)}
-.tile-pin .count-1 i {width:.72em;height:.72em;border:.065em double #124e42;box-shadow:inset 0 0 0 .05em #fff0ce}
-.tile-sou .count-1 i {height:.7em;width:.25em}
-.tile-pin .count-2 i,.tile-pin .count-3 i,.tile-pin .count-4 i {width:.29em;height:.29em}
-.pips .mark-red,.is-red .pips i {color:#b12721}
-.tile-compact {--size:23px;border-radius:3px;box-shadow:inset 0 -1px #e2d6bd,0 1px #ad976f}
-.tile-compact .rank,.tile-compact .pips {display:none}
-.tile-compact .rank {position:static;display:block;font-size:.59em}
-.tile-compact .suit-label {position:static;font-size:.48em}
-.tile-compact.is-red {outline:1px solid #e35938}
+.tile-face .engraving {display:none;position:absolute;inset:.015em .02em .054em;z-index:-1;clip-path:inset(2%)}
+.tile-face .face-legend {display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1em;line-height:1;gap:.04em;padding-bottom:.04em}
+.face-legend b {font-size:.7em;line-height:1}
+.face-legend strong {font-size:.48em;line-height:1}
+.tile-man .face-legend b,.tile-man .face-legend strong {font-size:.54em}
+.tile-man .face-legend strong,.face-33,.tile-flower {color:#b51d21}
+.tile-pin {color:#15487a}
+.face-32,.face-35,.face-37,.face-39,.face-41,.tile-sou {color:#006145}
+.face-31 {color:#194c85}
+.tile-flower .face-legend b {font-size:.55em}
+.tile-flower .face-legend strong {font-size:.38em}
+.tile-face.is-red,.tile-face.is-red .face-legend {color:#bf161c}
+.tile-face.is-wild {outline:2px solid #eba62c;outline-offset:-1px}
+.wild-mark {position:absolute;left:-.2em;top:-.25em;font:800 .32em/1.2 var(--sans);background:#ffce67;color:#4f270d;padding:1px 3px;border-radius:4px}
+.red-mark {position:absolute;height:.12em;width:.12em;background:#e11d29;top:.09em;right:.09em;transform:rotate(45deg)}
+.tile-compact {--size:23px;box-shadow:inset 0 -1px #e2d6bd,0 1px #ad976f,0 2px 2px #0d1c2088}
+.tile-compact.is-red {outline:1px solid #ed6040}
 .edition .tile-face {--size:36px}
 .sample .tile-face {--size:31px}
+[data-back="lotus"] {--back-x:71.428571%;--tile-edge:#116350}
+[data-back="star"] {--back-x:85.714286%;--tile-edge:#173e70}
+[data-back="knot"] {--back-x:100%;--tile-edge:#972c30}
+.tile-back {
+  position:relative;display:inline-block;flex:none;vertical-align:middle;
+  width:1em;height:1.39em;color:var(--tile-edge);background:currentColor;
+  border-radius:.11em;box-shadow:inset 0 0 0 .044em #fff3cb,0 .065em #d8c9aa,0 .1em .09em #170c057a
+}
+.tile-back::before {content:"";position:absolute;inset:.13em;border:.04em solid #e9c378;border-radius:.02em}
+.covered {display:inline-flex;font-size:23px}
+html[data-tiles=ready] .tile-back::before,html[data-tiles=ready] [data-face=carved] .engraving {
+  display:block;background-image:var(--table-art,url(/parlor/tiles.png?v=5));background-size:800% 700%;background-repeat:no-repeat;
+  background-position:var(--atlas-x) var(--atlas-y)
+}
+html[data-tiles=ready] .tile-back::before {inset:-.035em -.025em;border:none;border-radius:inherit;background-position:var(--back-x) 100%}
+html[data-tiles=ready] [data-face=carved] .face-legend {display:none}
+html[data-tiles=ready] [data-face=carved] :is(.tile-pin,.tile-sou) .face-legend {
+  display:flex;position:absolute;inset:.045em .1em auto;flex-direction:row;justify-content:space-between;padding:0
+}
+html[data-tiles=ready] [data-face=carved] :is(.tile-pin,.tile-sou) b {font:900 .32em/.96 var(--sans)}
+html[data-tiles=ready] [data-face=carved] :is(.tile-pin,.tile-sou) strong {font:800 .265em/.96 var(--serif)}
+html[data-tiles=ready] [data-face=carved] .is-red strong {visibility:hidden}
+html[data-tiles=ready] [data-face=carved] .tile-flower .face-legend {
+  position:absolute;inset:auto 0 .065em;display:flex;flex-direction:row;gap:.015em
+}
+html[data-tiles=ready] [data-face=carved] .tile-flower .engraving {clip-path:inset(2% 2% 24%)}
+html[data-tiles=ready] [data-face=carved] .tile-flower .face-legend :is(b,strong) {font-size:.285em}
+html[data-tiles=ready] [data-face=carved] .tile-compact:is(.tile-pin,.tile-sou) .face-legend strong {display:none}
+html[data-tiles=ready] [data-face=carved] .tile-compact:is(.tile-pin,.tile-sou) b {font-size:.36em}
+html[data-tiles=ready] [data-face=carved] .tile-compact.tile-flower .engraving {display:none}
+html[data-tiles=ready] [data-face=carved] .tile-compact.tile-flower .face-legend {position:static}
+html[data-tiles=ready] [data-face=carved] .tile-compact.tile-flower .face-legend b {font-size:.75em}
+html[data-tiles=ready] [data-face=carved] .tile-compact.tile-flower .face-legend strong {display:none}
+@media(forced-colors:active) {
+  .tile-face {border:1px solid}
+  html[data-tiles=ready] [data-face=carved] .engraving {display:none!important}
+  html[data-tiles=ready] [data-face=carved] .tile-face .face-legend {display:flex!important;position:static!important;flex-direction:column!important}
+  html[data-tiles=ready] [data-face=carved] .tile-face .face-legend :is(b,strong) {font-size:.52em!important;display:block!important;visibility:visible!important}
+  .tile-back {border:2px double}
+}
 .meld,.bouquet,.tiles-line,.exposed {display:flex;gap:1px;align-items:center}
 .exposed,.tiles-line {flex-wrap:wrap;gap:4px;margin-top:5px}
 .bouquet {flex-wrap:wrap}
@@ -254,8 +286,8 @@ html[data-portable] .downloads {display:none}
   gap:5px;min-height:100px;width:min(325px,100%);margin:auto
 }
 .table-center h2 {color:var(--gold);font-size:1.55rem}
-.table-center span {font-size:.95rem}
-.table-center b {font-size:1.25em}
+.table-center>span {font-size:.95rem}
+.table-center>span b {font-size:1.25em}
 .table-center>small,.table-center p,.dora-row,.last-tile {grid-column:1/-1}
 .table-center small {font-size:.86rem;color:#f1e4c5}
 .table-center .dora-row,.table-center .last-tile {display:flex;align-items:center;justify-content:center;gap:6px}
@@ -410,9 +442,9 @@ html:has(.game-shell .veil) {overflow:hidden}
     grid-template-areas:"center center" "north east" "west south" "ticker ticker"
   }
   .table-center {width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;min-height:64px;border-radius:9px}
-  .table-center p,.table-center small,.table-center span {font-size:.85rem}
+  .table-center p,.table-center small,.table-center>span {font-size:.85rem}
   .table-center .last-tile {gap:7px;padding:0}
-  .table-center .last-tile span {line-height:1.2}
+  .table-center .last-tile>span {line-height:1.2}
   .table-center .last-tile .tile-face {--size:29px}
   .pool {padding:6px;border-radius:8px}
   .player-label>div,.west .player-label>div,.east .player-label>div {display:grid;gap:0;line-height:1.35;font-size:.89rem}

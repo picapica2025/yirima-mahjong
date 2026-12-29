@@ -1,0 +1,26 @@
+{
+  "tiles": {
+    "size": 185298,
+    "sha256": "f0801ca564327587c2b7b94147a84a43e9de2af286c910ba646742df0efb4810",
+    "vector": "f233686ae5ba20606ca23382817a1d87896daa772701ce84b28c660569eb67eb"
+  },
+  "bamboo": {
+    "size": 33286,
+    "sha256": "551083a37bd2caabbf2fb0aa538d6841f9277b6face5bd33ed94821683995d4a",
+    "vector": "e78ea74f59cd1226df6a2b4a02e0d8139a9b428adf64d3ee32d8c5125d599176"
+  },
+  "crest": {
+    "size": 24672,
+    "sha256": "c53e5a18e292a00082de8c77871d5eb58792f2713c171b4583185273361789ed",
+    "vector": "bfc91a045eda953b52217a177d7a75e1990d1a9a4b37021ad38c6dd1ec0982ae"
+  },
+  "velvet": {
+    "size": 7983,
+    "sha256": "8e13f599ff4f3f5ffc27f37bfe57ddc7c8ca35c1bb24bbf7ca2f30fca8254e03",
+    "vector": "9d665aaed691560a89da396d1606fab514997a477fdde29a54cb8fb9cb4d8b4e"
+  },
+  "gilt": {
+    "size": 111731,
+    "sha256": "9dff89fd94b69f0a1eb23cb49b5c4bcc1ad5bcbd2d945ea5a04d16f311e63c05"
+  }
+}

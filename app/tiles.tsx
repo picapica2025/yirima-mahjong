@@ -1,38 +1,39 @@
+import { faceIndex, visibleMeld } from "./appearance";
 import type { Tile, Meld } from "../lib/riichi";
 import { honors, tileText } from "../lib/variants";
+import type { CSSProperties } from "react";
 
 const ideograms = "一二三四五六七八九";
-const spots = [
-  [], [4], [1,7], [0,4,8], [0,2,6,8], [0,2,4,6,8],
-  [0,2,3,5,6,8], [0,1,2,3,5,6,8], [0,1,2,3,5,6,7,8], [0,1,2,3,4,5,6,7,8],
-];
-
 export const tileName = (t:Tile) => (t.red ? "赤" : "") + (({45:"蜈蚣",46:"百搭",48:"財神",49:"聚寶盆"} as Record<number,string>)[t.type] ?? tileText(t.type));
 
+export function TileBack() {
+  return <span className="tile-back" aria-hidden="true"/>;
+}
+
 export function TileFace({tile, selected, compact, wildcard}:{
-  tile:Tile; selected?:boolean; compact?:boolean; wildcard?:boolean;
+  tile:Tile; selected?:boolean; compact?:boolean; wildcard?:string;
 }) {
-  const t = tile.type, n = t%9+1;
-  const kind = t<9 ? "man" : t<18 ? "pin" : t<27 ? "sou" : t<34 ? "honor" : "flower";
-  const label = tileName(tile) + (wildcard ? " 百搭" : "");
+  const t=tile.type, n=t%9+1, index=faceIndex(tile);
+  const kind=t<9?"man":t<18?"pin":t<27?"sou":t<34?"honor":"flower";
+  const label=tileName(tile)+(wildcard && t!==46?" "+wildcard:"");
+  const mark=t<9?ideograms[n-1]:t<27?n:t===49?"寶":honors[t-27];
+  const foot=t<9?"萬":t<18?"筒":t<27?"索":t<34?"":t<42?(t-34)%4+1:
+    ["","","","蚣","搭","牌","神","盆"][t-42];
   return <span className={["tile-face","tile-"+kind,"face-"+t,selected&&"is-selected",
-     tile.red&&"is-red",compact&&"tile-compact",wildcard&&"is-wild"].filter(Boolean).join(" ")}
-    role="img" aria-label={label} title={label}>
-    {t<9 ? <><b>{ideograms[n-1]}</b><strong>萬</strong></>
-      : t<27 ? <>
-        <b className="rank">{n}</b>
-        <span className={"pips count-"+n}>{spots[n].map((pos,i)=>
-          <i key={pos} className={"mark-"+((n===5 && pos===4) || (n===3 && i===1) || (n===1 && kind==="pin") ? "red" : i%2===0?"a":"b")}
-            style={{gridArea:(1+Math.floor(pos/3))+" / "+(1+pos%3)}}/>
-        )}</span>
-        <strong className="suit-label">{kind==="pin" ? "筒" : "索"}</strong>
-      </> : <><b>{honors[t-27]}</b>{t>=34 && <small>{t===46?"搭":t===47?"✿":t===48?"神":t===49?"寶":t>=42 ? "獸" : (t-34)%4+1}</small>}</>}
-    {wildcard && t!==46 && <i className="wild-mark">百</i>}
+      tile.red&&"is-red",compact&&"tile-compact",wildcard&&"is-wild"].filter(Boolean).join(" ")}
+    role="img" aria-label={label} title={label}
+    style={{"--atlas-x":(index%8)*100/7+"%","--atlas-y":Math.floor(index/8)*100/6+"%"} as CSSProperties}>
+    <span className="engraving" aria-hidden="true"/>
+    <span className="face-legend" aria-hidden="true"><b>{mark}</b>{foot!=="" && <strong>{foot}</strong>}</span>
+    {tile.red && <i className="red-mark" aria-hidden="true"/>}
+    {wildcard && t!==46 && <i className="wild-mark" aria-hidden="true">{wildcard[0]}</i>}
   </span>;
 }
 
 export function MeldView({meld}:{meld:Meld}) {
   return <span className="meld" title={meld.kind === "chi" ? "吃" : meld.kind === "pon" ? "碰" : meld.open ? "明槓" : "暗槓"}>
-    {meld.tiles.map(t => <TileFace key={t.id} tile={t} compact/>)}
+    {visibleMeld(meld).map((t,i)=>t===null?
+      <span className="covered" key={"cover"+i} role="img" aria-label="暗槓背面"><TileBack/></span>:
+      <TileFace key={t.id} tile={t} compact/>)}
   </span>;
 }

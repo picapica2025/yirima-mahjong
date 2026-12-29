@@ -1,0 +1,389 @@
+{
+  "schema": "codeart2d.fx.v1",
+  "canvas": [
+    104,
+    104
+  ],
+  "origin": [
+    52,
+    52
+  ],
+  "palette": {
+    "light": "#fffadd",
+    "warm": "#ffe5a1",
+    "gold": "#efbf60",
+    "bronze": "#c3873f",
+    "dew": "#e9fff3",
+    "mint": "#84ebcb",
+    "teal": "#40b7ac"
+  },
+  "routes": [
+    "vector"
+  ],
+  "effects": [
+    {
+      "id": "cast",
+      "durationMs": 300,
+      "frameMs": 50,
+      "impactMs": 0,
+      "seed": 1263,
+      "primitives": [
+        {
+          "type": "ring",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "radius": [
+            24,
+            45
+          ],
+          "width": [
+            2.8,
+            0.65
+          ],
+          "lifeMs": 270,
+          "squash": 0.9
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            34,
+            56
+          ],
+          "angle": 169,
+          "speed": 71,
+          "count": 5,
+          "spread": 105,
+          "lifeMs": 305,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 0
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            70,
+            56
+          ],
+          "angle": 11,
+          "speed": 66,
+          "count": 5,
+          "spread": 108,
+          "lifeMs": 305,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 0
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "dew",
+            "mint",
+            "teal"
+          ],
+          "origin": [
+            52,
+            29
+          ],
+          "angle": -90,
+          "speed": 56,
+          "count": 5,
+          "spread": 112,
+          "lifeMs": 284,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 22
+        }
+      ]
+    },
+    {
+      "id": "draw",
+      "durationMs": 350,
+      "impactMs": 0,
+      "frameMs": 50,
+      "seed": 975,
+      "primitives": [
+        {
+          "type": "flash",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            32,
+            34
+          ],
+          "radius": 4,
+          "rays": 4,
+          "rayLength": 10,
+          "rotation": -9,
+          "lifeMs": 194
+        },
+        {
+          "type": "flash",
+          "colors": [
+            "dew",
+            "mint",
+            "teal"
+          ],
+          "origin": [
+            73,
+            56
+          ],
+          "radius": 4.5,
+          "rays": 4,
+          "rayLength": 10,
+          "rotation": 9,
+          "lifeMs": 228,
+          "atMs": 102
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            44,
+            35
+          ],
+          "angle": -105,
+          "speed": 61,
+          "count": 4,
+          "spread": 92,
+          "lifeMs": 290,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 31
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "dew",
+            "mint",
+            "teal"
+          ],
+          "origin": [
+            70,
+            52
+          ],
+          "angle": -70,
+          "speed": 93,
+          "count": 4,
+          "spread": 80,
+          "lifeMs": 308,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 42
+        }
+      ]
+    },
+    {
+      "id": "bloom",
+      "durationMs": 650,
+      "impactMs": 0,
+      "frameMs": 50,
+      "seed": 563,
+      "primitives": [
+        {
+          "type": "ring",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "radius": [
+            9,
+            46
+          ],
+          "width": [
+            3.4,
+            0.5
+          ],
+          "lifeMs": 430
+        },
+        {
+          "type": "ring",
+          "colors": [
+            "dew",
+            "mint",
+            "teal"
+          ],
+          "radius": [
+            9,
+            38
+          ],
+          "width": [
+            2.1,
+            0.4
+          ],
+          "atMs": 88,
+          "lifeMs": 434
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            52,
+            51
+          ],
+          "angle": -90,
+          "speed": 89,
+          "count": 17,
+          "spread": 355,
+          "lifeMs": 459,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 0
+        },
+        {
+          "type": "sparks",
+          "colors": [
+            "dew",
+            "mint",
+            "teal"
+          ],
+          "origin": [
+            52,
+            49
+          ],
+          "angle": -90,
+          "speed": 76,
+          "count": 12,
+          "spread": 360,
+          "lifeMs": 508,
+          "length": 6,
+          "width": 1.65,
+          "gravity": 40,
+          "atMs": 115
+        },
+        {
+          "type": "flash",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            26,
+            31
+          ],
+          "radius": 3.7,
+          "rays": 4,
+          "rayLength": 8,
+          "rotation": 0,
+          "lifeMs": 244,
+          "atMs": 42
+        },
+        {
+          "type": "flash",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            74,
+            67
+          ],
+          "radius": 3.7,
+          "rays": 4,
+          "rayLength": 8,
+          "rotation": 17,
+          "lifeMs": 244,
+          "atMs": 132
+        },
+        {
+          "type": "flash",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            70,
+            23
+          ],
+          "radius": 3.7,
+          "rays": 4,
+          "rayLength": 8,
+          "rotation": 34,
+          "lifeMs": 244,
+          "atMs": 222
+        },
+        {
+          "type": "flash",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            24,
+            61
+          ],
+          "radius": 3.7,
+          "rays": 4,
+          "rayLength": 8,
+          "rotation": 51,
+          "lifeMs": 244,
+          "atMs": 312
+        },
+        {
+          "type": "flash",
+          "colors": [
+            "light",
+            "warm",
+            "gold",
+            "bronze"
+          ],
+          "origin": [
+            83,
+            39
+          ],
+          "radius": 3.7,
+          "rays": 4,
+          "rayLength": 8,
+          "rotation": 68,
+          "lifeMs": 244,
+          "atMs": 402
+        }
+      ]
+    }
+  ]
+}

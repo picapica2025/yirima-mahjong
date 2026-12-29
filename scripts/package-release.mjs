@@ -63,7 +63,7 @@ const portableName = `${name}-portable.zip`;
 await zip(resolve(output, portableName), portable, `${name}-portable`);
 
 // Explicit export boundary: never export .git, credentials, live data, or Site IDs.
-const roots = ["app", "lib", "portable", "scripts", "tests", "docs", ".github", "build", "db", "drizzle", "worker", "examples"];
+const roots = ["app", "art/parlor", "public/parlor", "lib", "portable", "scripts", "tests", "docs", ".github", "build", "db", "drizzle", "worker", "examples"];
 const singles = ["README.md", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "next.config.ts", "postcss.config.mjs", "eslint.config.mjs", "drizzle.config.ts", "cloudflare-env.d.ts", ".gitignore", "public/favicon.svg", "public/og.png"];
 const source = [];
 singles.push("public/mahjong-hall.jpg");

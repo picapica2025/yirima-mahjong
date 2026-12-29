@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomView } from "../lib/game";
 import type { Tile, ResultWinner } from "../lib/riichi";
-import { editions, isWild, repeats, suits, tileText, units, winds } from "../lib/variants";
+import { editions, repeats, suits, tileText, units, winds } from "../lib/variants";
+import { wildRole, riverMatches } from "./appearance";
 import { Brand, RulesSummary, Notice } from "./hall";
-import { MeldView, TileFace, tileName } from "./tiles";
+import { MeldView, TileBack, TileFace, tileName } from "./tiles";
+import { StylePicker, TableFinish, appearance, useLook } from "./parlor";
 import { cardPaths, passes } from "../lib/american";
 
 type Seat = RoomView["players"][number];
@@ -15,17 +17,18 @@ type Props = {
 };
 const signed = (n: number) => (n>0?"+":"")+n.toLocaleString("zh-TW");
 
-function Exposed({p}:{p:Seat}) {
+function Exposed({p,brief=false}:{p:Seat;brief?:boolean}) {
   if (!p.melds.length && !p.flowers?.length) return null;
   return <div className="exposed">
     {p.melds.map((m,i)=><MeldView meld={m} key={i}/>)}
-    {!!p.flowers?.length && <span className="bouquet">{p.flowers.map(t=><TileFace tile={t} key={t.id} compact/>)}</span>}
+    {!!p.flowers?.length && <span className="bouquet">{(brief?p.flowers.slice(0,4):p.flowers).map(t=><TileFace tile={t} key={t.id} compact/>)}
+        {brief && p.flowers.length>4 && <small>另 {p.flowers.length-4} 張花牌</small>}</span>}
   </div>;
 }
 
 function Player({p,active}:{p:Seat;active:boolean}) {
   return <div className={"player-label"+(active?" active":"")}>
-    <span className="wind-badge">{p.wind}</span>
+    <span className="wind-badge">{p.wind}{p.wind===winds[0] && <span className="dealer-stamp" title="莊家">莊</span>}</span>
     <div><strong>{p.name}{p.bot && <small>電腦</small>}</strong>
       <span>{p.score.toLocaleString("zh-TW")} 點
         {p.riichi && (p.doubleRiichi?"・雙立直":"・立直")}
@@ -38,21 +41,24 @@ function Player({p,active}:{p:Seat;active:boolean}) {
   </div>;
 }
 
-function Pool({p,side,current,highlight,expanded=false}:{
-  p:Seat; side:string; current:boolean; highlight?:number; expanded?:boolean;
+function Pool({p,side,current,highlight,match,expanded=false}:{
+  p:Seat; side:string; current:boolean; highlight?:number; match?:number; expanded?:boolean;
 }) {
   const visible=p.discards.filter(d=>expanded || !d.called);
   const cut=expanded ? 0 : Math.max(0,visible.length-12);
   return <section className={"pool "+side} aria-label={p.wind+"家牌河"}>
+    {!expanded && side!=="south" && <div className="closed-rack" aria-label={p.handCount+" 張暗牌"} role="img">
+      {Array.from({length:p.handCount},(_,i)=><TileBack key={i}/>)}
+    </div>}
     <Player p={p} active={current}/>
-    {(expanded || side!=="south") && <Exposed p={p}/>}
+    {(expanded || side!=="south") && <Exposed p={p} brief={!expanded}/>}
     <div className="discards">
       {cut>0 && <small>另 {cut} 張</small>}
       {visible.slice(cut).map(d=><span key={d.tile.id}
-        className={[d.tile.id===highlight && "latest",d.riichi && "declared",d.called && "taken"].filter(Boolean).join(" ")}>
+        className={[d.tile.id===highlight && "latest",match===d.tile.type && !d.called && "matched",d.riichi && "declared",d.called && "taken"].filter(Boolean).join(" ")}>
         <TileFace tile={d.tile} compact/>
       </span>)}
-      {!visible.length && <small>{expanded?"尚未出牌":p.handCount+" 張暗牌"}</small>}
+      {!visible.length && <small>{expanded?"尚未出牌":side==="south"?"尚未出牌":p.handCount+" 張暗牌"}</small>}
     </div>
   </section>;
 }
@@ -131,7 +137,7 @@ function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
       </span>:null)}
       {!!w.sticks && <span><span>立直供託</span><b>{w.sticks.toLocaleString("zh-TW")}</b></span>}
     </div>}
-    {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} wildcard={isWild(r,t.type)} compact/>)}</div>}
+    {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} wildcard={wildRole(r,t.type)} compact/>)}</div>}
     {!w.flowerWin && <Exposed p={room.players[w.seat]}/>}
   </article>;
 }
@@ -166,7 +172,7 @@ function Result({room,send,busy,error,connection}:Props) {
   const card=useRef<HTMLElement>(null);
   useEffect(()=>{ card.current?.focus({preventScroll:true}); },[end]);
   return <div className="veil"><section ref={card} tabIndex={-1} className="score-card" role="dialog" aria-modal="true" aria-label="結算">
-    <div className="score-title"><span className="brand-seal">{result.kind==="draw"?"流":"和"}</span>
+    <div className="score-title"><span className="brand-seal">{result.kind==="draw"?"流":"和"}{result.kind!=="draw" && <span aria-hidden="true" className="table-fx fx-bloom"/>}</span>
       <div><p>{room.rules.manual?"自由桌":editions[room.rules.id].label} / 第 {g.round+1} 局</p>
       <h2>{end?"全場結束":result.title}</h2></div></div>
     <p>{result.message}</p>
@@ -207,19 +213,34 @@ function Result({room,send,busy,error,connection}:Props) {
 }
 
 export function Board(props:Props) {
+  const style=useLook();
   const {room,send,busy,error,connection,copy,copied}=props;
   const g=room.game!, r=room.rules, actions=room.availableActions, me=room.players[room.viewerSeat!];
   const [selection,select]=useState<number[]>([]);
   const [panel,setPanel]=useState<"rules"|"rivers">("rules");
   const dialog=useRef<HTMLDialogElement>(null);
+  const actionRow=useRef<HTMLDivElement>(null);
   const pending=actions.filter(c=>c.type==="claim");
   const declare=actions.find(c=>c.type==="declare");
   const nine=actions.find(c=>c.type==="nine");
   const [confirmPrompt,confirm]=useState<string>();
   const showing=!!confirmPrompt && confirmPrompt===room.prompt;
+  const responding=g.phase==="claim" && actions.length>0;
   useEffect(()=>{
-    if (g.proposal || g.result) dialog.current?.close();
-  },[g.proposal,g.result]);
+    if (g.proposal || g.result || responding) dialog.current?.close();
+  },[g.proposal,g.result,responding]);
+  useEffect(()=>{
+    if (!responding || g.proposal || g.result) return;
+    // Restore the urgent controls after nested modal focus has been released.
+    // Do not pull the player back down on every poll or countdown update.
+    const frame=window.requestAnimationFrame(()=>{
+      const row=actionRow.current;
+      if(!row)return;
+      const {top,bottom}=row.getBoundingClientRect();
+      if(top<0 || bottom>window.innerHeight-12)row.scrollIntoView({block:"nearest",behavior:"instant"});
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[responding,g.claimDeadline,g.proposal,g.result]);
   const discard=actions.find(c=>c.type==="discard");
   const riichi=actions.find(c=>c.type==="riichi");
   const knock=actions.find(c=>c.type==="knock");
@@ -227,6 +248,10 @@ export function Board(props:Props) {
   const missing=actions.some(c=>c.type==="missing");
   const setup=g.phase==="exchange" || g.phase==="missing";
   const hand=me.hand ?? [];
+  const handLabel=(tile:Tile)=>{
+    const role=wildRole(r,tile.type);
+    return tileName(tile)+(role && tile.type!==46?"（"+role+"）":"");
+  };
   const recent=me.received??[];
   const newDraw=recent.includes(g.drawnId??-1)?undefined:g.drawnId;
   const american=r.id==="american";
@@ -234,6 +259,7 @@ export function Board(props:Props) {
   const direction=passes[g.charleston??0];
   const picked=hand.filter(t=>selection.includes(t.id));
   const selected=picked[0];
+  const match=exchange?undefined:selected?.type;
   const swapGold=g.grabGold && me.seat===g.dealer && pending.length>0;
   const goldOffer=(t?:Tile)=>t && pending.find(c=>c.consumeIds?.includes(t.id));
   const swap=swapGold?goldOffer(selected):undefined;
@@ -261,18 +287,23 @@ export function Board(props:Props) {
     r.id==="battle" && me.wins ? "已胡，觀戰中" : isDealerTurn ?
       g.phase==="draw"?"輪到你摸牌":hasMissing?"先打缺門的牌":me.missed?"本局停胡，只可摸切":me.wins||me.riichi||me.knocked?"只可摸切或胡牌":knock?"可敲聽，請選牌":"請選一張牌" :
       "等待 "+room.players[g.current].name;
-  return <main className="game-shell">
+  return <main className="game-shell" {...appearance(style.look)}>
     <header className="mast game-nav" inert={!!g.proposal || !!g.result}><Brand/><div className="nav-actions">
+      <StylePicker {...style} locked={!!g.proposal || !!g.result || responding}/>
       <button className="text-button" onClick={()=>open("rules")}>{r.manual?"自由桌":r.id==="custom"?"自訂":editions[r.id].label}房規</button>
       <button className="quiet-button" onClick={copy}>{copied?"已分享":room.code}</button>
     </div></header>
     <div className="table-wrap" inert={!!g.proposal || !!g.result}>
       <section className="felt" aria-label="四人麻將桌">
+        <TableFinish/>
         {["south","east","north","west"].map((side,offset)=>
           <Pool p={rotate(offset)} key={side} side={side} current={inPlay && g.current===rotate(offset).seat}
-            highlight={g.lastDiscard?.tile.id}/>
+            highlight={g.lastDiscard?.tile.id} match={match}/>
         )}
         <section className="table-center">
+          <div className="wind-dial" aria-hidden="true">{["bottom","right","top","left"].map((side,offset)=>
+            <i key={side} className={side+(inPlay && g.current===rotate(offset).seat?" lit":"")}>{rotate(offset).wind}</i>
+          )}</div>
           <h2>{round}</h2>
           <span>剩 <b>{g.wallCount}</b> 張</span>
           {!!g.doraIndicators.length &&
@@ -284,10 +315,10 @@ export function Board(props:Props) {
           {g.indicator && <div className="dora-row"><small>{r.id==="fuzhou"?"開金":r.id==="tianjin"?"雙混":"翻牌"}</small>
             <TileFace tile={g.indicator} compact/>
             {r.secondJoker!==undefined?<TileFace tile={{id:-1,type:r.secondJoker}} compact/>:
-              r.id!=="fuzhou" && <><small>百搭</small><TileFace tile={{id:-1,type:r.joker}} compact/></>}</div>}
-          {g.lastDiscard && <div className="last-tile">
+              r.id!=="fuzhou" && <><small>{wildRole(r,r.joker)}</small><TileFace tile={{id:-1,type:r.joker}} compact/></>}</div>}
+          {g.lastDiscard && <div className="last-tile" key={g.lastDiscard.tile.id}>
             <span>{room.players[g.lastDiscard.from].wind}家<br/>{tileName(g.lastDiscard.tile)}</span>
-            <TileFace tile={g.lastDiscard.tile}/>
+            <div className="cast-tile"><TileFace tile={g.lastDiscard.tile}/><span aria-hidden="true" className="table-fx fx-cast"/></div>
           </div>}
           {setup && <p>{american?direction+"傳牌":g.phase==="exchange"?"換三張":"定缺"}　{room.players.filter(p=>p.ready).length}/4</p>}
         </section>
@@ -298,9 +329,9 @@ export function Board(props:Props) {
       <section className="hand-dock">
         <div className="hand-info">
           <strong aria-live="polite">{message}</strong>
-          <span>{selected && !exchange ? "已選 "+tileName(selected) :
+          <span aria-live="polite">{selected && match!==undefined ? "已選 "+handLabel(selected)+" · 牌河同牌 "+riverMatches(room.players,match)+" 張" :
             exchange ? picked.length+" / 3" : newDraw!==undefined && hand.some(t=>t.id===newDraw) ?
-            "摸到 "+tileName(hand.find(t=>t.id===newDraw)!) : me.wind+"家　"+me.handCount+" 張"}</span>
+            "摸到 "+handLabel(hand.find(t=>t.id===newDraw)!) : me.wind+"家　"+me.handCount+" 張"}</span>
           {!!recent.length && <span className="received-caption">換入 {hand.filter(t=>recent.includes(t.id)).map(tileName).join("、")}</span>}
           {g.phase==="claim" && g.claimDeadline && <Clock until={g.claimDeadline}/>}
         </div>
@@ -318,14 +349,15 @@ export function Board(props:Props) {
           {[...hand].sort((a,b)=>Number(a.id===newDraw)-Number(b.id===newDraw)).map((t,i)=>{
             const chosen=selection.includes(t.id);
             return <button key={t.id} className={"tile-button"+(t.id===newDraw?" drawn":"")+(recent.includes(t.id)?" incoming":"")+(hasMissing && me.missingSuit===Math.floor(t.type/9)?" to-clear":"")}
-              aria-label={"第"+(i+1)+"張，"+tileName(t)+(t.id===newDraw?"，剛摸到":recent.includes(t.id)?"，剛換入":"")}
+              aria-label={"第"+(i+1)+"張，"+handLabel(t)+(t.id===newDraw?"，剛摸到":recent.includes(t.id)?"，剛換入":"")}
               disabled={busy || !playable(t)} aria-pressed={chosen}
               onClick={()=>select(chosen ? selection.filter(id=>id!==t.id) : exchange ? [...selection,t.id] : [t.id])}>
-              <TileFace tile={t} selected={chosen} wildcard={isWild(r,t.type)}/>
+              <TileFace tile={t} selected={chosen} wildcard={wildRole(r,t.type)}/>
+              {t.id===newDraw && <span aria-hidden="true" className="table-fx fx-draw"/>}
             </button>;
           })}
         </div>
-        <div className="action-bar">
+        <div className="action-bar" ref={actionRow}>
           {exchange && <><button className="quiet-button" disabled={busy||!picked.length} onClick={()=>select([])}>重選</button>
             <button className="primary-button" disabled={busy||picked.length!==3} onClick={()=>play({type:"exchange",tileIds:selection})}>{american?"確認"+direction+"傳牌":"確認換牌"}</button></>}
           {actions.filter(c=>c.type==="redeem").map(c=>
@@ -367,7 +399,8 @@ export function Board(props:Props) {
       </div>
       {panel==="rules"? <RulesSummary rules={r} full/> :
         <><Ledger room={room}/><p>淡色是已被吃碰槓的牌，金框是最近一張。</p>
-        {room.players.map(p=><Pool p={p} key={p.seat} current={false} expanded side="history" highlight={g.lastDiscard?.tile.id}/>)}
+        {match!==undefined && <p>已選 {tileName(selected)}，亮起的是仍在牌河裡的同牌。</p>}
+        {room.players.map(p=><Pool p={p} key={p.seat} current={false} expanded side="history" match={match} highlight={g.lastDiscard?.tile.id}/>)}
         {g.wins?.map((w,i)=><p key={i}>{room.players[w.seat].name}　
           {w.from===undefined?"自摸":"胡 "+room.players[w.from].name} {w.tile && tileName(w.tile)}　+{w.points}</p>)}</>}
     </dialog>

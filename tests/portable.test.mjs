@@ -39,6 +39,12 @@ test("portable four-player server, hidden hands, persistence and a full round", 
     assert.equal(page.status, 200);
     const html = await page.text();
     assert.match(html, /谐不压怔！一日麻！/);
+    for (const name of ["tiles","crest","bamboo","velvet","gilt"]) {
+      const response = await fetch(base + "/parlor/" + name + ".png?v=5");
+      assert.equal(response.status, 200, name);
+      assert.equal(response.headers.get("Content-Type"), "image/png");
+      assert.equal(Buffer.from(await response.arrayBuffer()).readUInt32BE(0), 0x89504e47);
+    }
     for (const asset of [...html.matchAll(/(?:src|href)="(\/assets\/[^\"]+)"/g)].map((m) => m[1])) {
       assert.equal((await fetch(base + asset)).status, 200);
     }
