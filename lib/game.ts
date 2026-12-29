@@ -1,5 +1,5 @@
 import * as riichi from "./riichi.ts";
-import { GameError, sortTiles, type RoomState, type Player } from "./riichi.ts";
+import { GameError, sortTiles, type HandBalance, type RoomState, type Player } from "./riichi.ts";
 import { botMove } from "./bots.ts";
 import { actAtTable, tableChoices, type Action, type Choice } from "./table.ts";
 import { eightSuit, readRules, preset, suits, tileText, winds, type Rules } from "./variants.ts";
@@ -20,6 +20,17 @@ function decision(s: RoomState) {
 
 const roomRules = (s: RoomState) => s.rules ?? preset("riichi");
 const startingScore = (r: Rules) => r.id === "riichi" ? 25000 : 0;
+
+// Only keep totals. In particular, no hand, win tile, token or free-text
+// adjudication is copied to the next hand. The newest hand is first.
+function balances(s:RoomState):HandBalance[] {
+  const g=s.game, previous=s.ledger??[];
+  if(!g?.result?.deltas || g.result.deltas.length!==4)return previous;
+  return [{
+    round:g.round, dealer:g.dealer, honba:g.honba, title:g.result.title,
+    deltas:[...g.result.deltas], scores:s.players.map(p=>p.score), deposits:g.riichiSticks*1000,
+  },...previous].slice(0,32);
+}
 
 export function createLobby(code: string, name: string, token: string, options?: unknown, practice = false) {
   const rules = readRules(options);
@@ -93,9 +104,15 @@ export function applyAction(s: RoomState, token: string, a: ClientAction) {
     }
     move(s,p,{type:"start"});
   } else {
+    const completed=a.type==="next-round" && s.status==="round-end"?balances(s):undefined;
+    const oldGame=s.game;
     if (s.game?.phase === "claim" && Date.now() >= (s.game.claimDeadline ?? Infinity) && a.type !== "tick") {
       move(s,p,{type:"tick"});
     } else move(s,p,a);
+    if(s.game!==oldGame) {
+      if(completed)s.ledger=completed;
+      else if(a.type==="rematch")s.ledger=undefined;
+    }
   }
   drive(s);
   return s;
@@ -129,6 +146,7 @@ export function publicView(s: RoomState, token?: string) {
   const result = g?.result;
   return {
     code:s.code, rules:r, status:s.status, hostSeat:s.hostSeat, viewerSeat:viewer?.seat ?? null,
+    ledger:viewer && (revealed || s.ledger?.length) ? balances(s) : undefined,
     prompt:viewer ? decision(s) : undefined,
     handNote:viewer && s.status==="playing" ? g?.current===viewer.seat && g.noSwap?.length ?
       "禁止食替，本次不能打 "+g.noSwap.map(tileText).join("、") : handNote(viewer,r) : undefined,

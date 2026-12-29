@@ -33,15 +33,20 @@ function waitKinds(shape:Pattern,p:Player,win:number) {
   if(shape.triplets.slice(p.melds.length-openChows).includes(win)) waits.add("triplet");
   return waits;
 }
-type Score={han:number;fu:number;basic:number;yaku:string[]};
-export function scoreHand(p:Player,concealed:Tile[],game:Game,{tsumo}:{tsumo:boolean}):Score|null {
+type Score={han:number;fu:number;basic:number;yaku:string[];breakdown?:string[]};
+const limitName=(han:number,base:number)=>han>=13?"累計役滿":han>=11?"三倍滿":han>=8?"倍滿":
+  han>=6?"跳滿":base===2000?"滿貫":"";
+export function scoreHand(p:Player,concealed:Tile[],game:Game,
+  {tsumo,explain=false}:{tsumo:boolean;explain?:boolean}):Score|null {
   const win=tsumo ? concealed.find(t=>t.id===game.lastDrawnId) : concealed.at(-1);
   if(!win) return null;
   const tiles=[...concealed,...p.melds.flatMap(m=>m.tiles)];
   const menzen=p.melds.every(m=>!m.open);
   const seat=27+(p.seat-game.dealer+4)%4;
-  const indicators=game.doraIndicators.concat(p.riichi?game.uraIndicators.slice(0,game.doraIndicators.length):[]);
-  const bonus=tiles.reduce((n,t)=>n+Number(!!t.red)+indicators.filter(f=>dora(f.type)===t.type).length,0);
+  const countDora=(indicators:Tile[])=>indicators.reduce((n,f)=>n+tiles.filter(t=>dora(f.type)===t.type).length,0);
+  const visible=countDora(game.doraIndicators);
+  const red=tiles.filter(t=>t.red).length;
+  const hidden=p.riichi?countDora(game.uraIndicators.slice(0,game.doraIndicators.length)):0;
   const concealedKans=p.melds.filter(m=>m.kind==="kan"&&!m.open).length;
   const numbered=tiles.filter(t=>t.type<27);
   const suits=new Set(numbered.map(t=>suit(t.type)));
@@ -71,10 +76,15 @@ export function scoreHand(p:Player,concealed:Tile[],game:Game,{tsumo}:{tsumo:boo
       if(concealedSets===4) yakuman.push("四暗刻");
       if(!p.melds.length && suits.size===1 && !mixed && [3,1,1,1,1,1,1,1,3].every((n,i)=>
           types.filter(t=>t%9===i).length>=n)) yakuman.push("九蓮寶燈");
-      if(yakuman.length) return {han:13,fu:0,basic:8000,yaku:yakuman};
+      if(yakuman.length) return {han:13,fu:0,basic:8000,yaku:yakuman,
+        ...(explain?{breakdown:["單倍役滿，基本點 8,000；不另加寶牌或符。"]}:{})};
       const yaku:string[]=[];
+      const awards:string[]=[],fuNotes:string[]=[];
       let han=0;
-      function add(name:string,n=1){han+=n;yaku.push(name);}
+      function add(name:string,n=1){
+        han+=n;yaku.push(name);
+        if(explain)awards.push(name+" "+n);
+      }
       if(p.riichi) p.doubleRiichi?add("雙立直",2):add("立直");
       if(p.riichi && p.ippatsu) add("一發");
       if(menzen && tsumo) add("門前清自摸和");
@@ -109,19 +119,43 @@ export function scoreHand(p:Player,concealed:Tile[],game:Game,{tsumo}:{tsumo:boo
       if(sequences.length && outside(pair) && sequences.every(t=>t%9===0 || t%9===6) && triplets.every(outside))
         add(mixed?"混全帶么九":"純全帶么九",(mixed?1:2)+Number(menzen));
       if(!han) continue;
-      if(bonus) add("寶牌 "+bonus,bonus);
-      let fu=20;
-      if(pairs) fu=25;
-      else if(pinfu) fu=tsumo?20:30;
-      else {
-        fu+=(tsumo?2:menzen?10:0)+2*valuePair+2*Number(wait==="single");
-        for(const t of closedTriplets) fu+=(outside(t)?4:2)*(ronPung && t===win.type?1:2);
-        for(const m of p.melds) if(m.kind!=="chi")
-          fu+=(outside(m.tiles[0].type)?4:2)*(m.open?1:2)*(m.kind==="kan"?4:1);
-        fu=Math.max(30,Math.ceil(fu/10)*10);
+      if(visible)add("表寶牌",visible);
+      if(red)add("赤寶牌",red);
+      if(hidden)add("裏寶牌",hidden);
+      let fu=0;
+      function addFu(label:string,n:number) {
+        fu+=n;
+        if(explain)fuNotes.push(label+" "+n);
       }
+      if(pairs) addFu("七對子固定",25);
+      else {
+        addFu(pinfu && tsumo?"平和自摸":"底符",20);
+        if(tsumo && !pinfu)addFu("自摸",2);
+        if(!tsumo && menzen)addFu("門清榮和",10);
+        if(valuePair)addFu(valuePair===2?"連風雀頭":"役牌雀頭",2*valuePair);
+        if(wait==="single")addFu("單騎、嵌張或邊張",2);
+        for(const t of closedTriplets){
+          const open=ronPung && t===win.type;
+          addFu((open?"榮和刻 ":"暗刻 ")+tileText(t),(outside(t)?4:2)*(open?1:2));
+        }
+        for(const m of p.melds) if(m.kind!=="chi"){
+          const t=m.tiles[0].type;
+          addFu((m.kind==="kan"?(m.open?"明槓 ":"暗槓 "):"明刻 ")+tileText(t),
+            (outside(t)?4:2)*(m.open?1:2)*(m.kind==="kan"?4:1));
+        }
+        if(fu===20 && !menzen)addFu("副露無符加算",2);
+      }
+      const raw=fu;
+      if(!pairs)fu=Math.ceil(raw/10)*10;
       const points=basic(han,fu);
-      if(!best || points>best.basic || (points===best.basic && han>best.han)) best={han,fu,basic:points,yaku};
+      if(!best || points>best.basic || (points===best.basic && han>best.han)) {
+        best={han,fu,basic:points,yaku};
+        if(explain)best.breakdown=[
+          awards.join(" ＋ ")+" ＝ "+han+" 番",
+          fuNotes.join(" ＋ ")+" ＝ "+raw+" 符"+(raw===fu?"":"，進位至 "+fu+" 符"),
+          (limitName(han,points) || fu+" × 2^("+han+"＋2)")+"，基本點 "+points.toLocaleString("zh-TW"),
+        ];
+      }
     }
   }
   return best;

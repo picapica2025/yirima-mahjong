@@ -52,6 +52,7 @@ export type ResultWinner = {
   bonusLabel?: string;
   bonusHits?: number[];
   receipt?: string;
+  breakdown?: string[];
   flowerWin?: boolean;
 };
 export type RoundResult = {
@@ -117,12 +118,17 @@ export type Game = {
 };
 export type RoomState = {
   rules?: import("./variants.ts").Rules;
+  ledger?: HandBalance[];
   code: string;
   status: "lobby" | "playing" | "round-end" | "game-end";
   hostSeat: number;
   players: Player[];
   game?: Game;
   createdAt: number;
+};
+export type HandBalance = {
+  round:number; dealer:number; honba:number; title:string;
+  deltas:number[]; scores:number[]; deposits:number;
 };
 export type ClientAction =
   | { type: "start" }
@@ -472,6 +478,10 @@ function revealKanDora(game: Game) {
 // the noten transfer. Preserve the entire pool even for a three-way tie.
 function closeHand(state: RoomState) {
   const g=state.game!, result=g.result!;
+  const declarations=state.players.filter(p=>p.riichi);
+  if(declarations.length){
+    (result.adjustments??=[]).unshift("本局立直供託："+declarations.map(p=>p.name+" −1,000").join("、"));
+  }
   const last=g.round>=3 && !result.dealerContinues;
   if(last && g.riichiSticks){
     const high=Math.max(...state.players.map(p=>p.score));
@@ -535,13 +545,14 @@ function finishRon(state: RoomState, winnerSeats: number[], discarder: number) {
   }
   winnerSeats.forEach((seat) => {
     const player = state.players[seat];
-    const score = scoreHand(player, [...player.hand, tile], game, { tsumo: false });
+    const score = scoreHand(player, [...player.hand, tile], game, { tsumo: false, explain:true });
     if (!score) throw new GameError("這副牌沒有役，不能榮和");
     const points = ceil100(score.basic * (seat === game.dealer ? 6 : 4));
     const payment = points + game.honba * 300;
     player.score += payment;
     state.players[discarder].score -= payment;
     winners.push({ seat, han: score.han, fu: score.fu, points: payment, yaku: score.yaku,
+      breakdown:score.breakdown,
       receipt:(seat===game.dealer?"莊家":"閒家")+"榮和 "+points+(game.honba?" ＋ "+game.honba+" 本場 × 300":""),
       payments:state.players.map(p=>p.seat===discarder?payment:0),
       tile, from: discarder, hand: sortTiles([...player.hand, tile]) });
@@ -577,7 +588,7 @@ function finishRon(state: RoomState, winnerSeats: number[], discarder: number) {
 function finishTsumo(state: RoomState, seat: number) {
   const game = state.game as Game;
   const winner = state.players[seat];
-  const score = scoreHand(winner, winner.hand, game, { tsumo: true });
+  const score = scoreHand(winner, winner.hand, game, { tsumo: true, explain:true });
   if (!score) throw new GameError("這副牌沒有役，不能自摸");
   let total = 0;
   const payments=state.players.map(()=>0);
@@ -599,6 +610,7 @@ function finishTsumo(state: RoomState, seat: number) {
     message: winner.name+" 自摸，"+(score.fu?score.han+"番 "+score.fu+"符":"役滿"),
     ura:winner.riichi ? game.uraIndicators.slice(0,game.doraIndicators.length) : undefined,
     winners: [{ seat, han: score.han, fu: score.fu, points: total, yaku: score.yaku, payments, sticks,
+      breakdown:score.breakdown,
       receipt:(seat===game.dealer?"三家各付 "+ceil100(score.basic*2):
         "莊家付 "+ceil100(score.basic*2)+"，閒家各付 "+ceil100(score.basic))+
         (game.honba?"；每家另付 "+game.honba+" 本場 × 100":""),

@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {applyAction, createLobby, joinLobby, publicView} from "../lib/game.ts";
 import {scoreWin} from "../lib/scoring.ts";
+import {scoreHand} from "../lib/riichi-score.ts";
 import {settleKong, settleWall} from "../lib/sichuan.ts";
 
 let serial=200;
@@ -27,6 +28,48 @@ const opts=(s,i)=>publicView(s,"s"+i).availableActions;
 const act=(s,i,action)=>opts(s,i).some(c=>c.type===action);
 const total=s=>s.players.reduce((n,p)=>n+p.score,0)+s.game.riichiSticks*1000;
 const ready=[0,1,2,12,13,14,23,24,25,4,4,5,6];
+test("日麻：赤五同時是表寶與裏寶，逐項相加；未立直不計裏寶",()=>{
+  const s=desk(),g=s.game,p=put(s,1,[...ready,7]);
+  g.firstCycle=false;
+  p.hand.find(t=>t.type===4).red=true;
+  g.doraIndicators=tiles([3]);
+  g.uraIndicators=tiles([3,3]);
+  const ordinary=scoreHand(p,p.hand,g,{tsumo:true,explain:true});
+  assert.equal(ordinary.han,5);
+  assert.ok(!ordinary.yaku.includes("裏寶牌"));
+  p.riichi=true;
+  p.score-=1000;
+  g.riichiSticks=1;
+  doIt(s,1,"tsumo");
+  const w=g.result.winners[0];
+  assert.equal(w.han,8);
+  assert.equal(w.fu,20);
+  assert.equal(w.points,17000);
+  assert.equal(g.result.deltas[1],16000);
+  assert.equal(w.sticks,1000);
+  assert.match(g.result.adjustments[0],/本局立直供託：P1 −1,000/);
+  assert.equal(total(s),100000);
+  assert.match(w.breakdown[0],/表寶牌 2 ＋ 赤寶牌 1 ＋ 裏寶牌 2 ＝ 8 番/);
+  assert.match(w.breakdown[1],/平和自摸 20/);
+  assert.match(w.breakdown[2],/倍滿，基本點 4,000/);
+  assert.equal(g.result.ura.length,1);
+});
+test("日麻：七對不進位；連風雀頭計 4 符，榮和刻用明刻符",()=>{
+  const s=desk(),g=s.game;
+  g.firstCycle=false;
+  g.doraIndicators=[];
+  const check=xs=>{
+    const p=put(s,0,xs);
+    return scoreHand(p,p.hand,g,{tsumo:false,explain:true});
+  };
+  const seven=check([0,0,3,3,6,6,10,10,12,12,24,24,27,27]);
+  assert.equal(seven.fu,25);
+  assert.equal(seven.basic,400);
+  assert.match(seven.breakdown[1],/^七對子固定 25 ＝ 25 符$/);
+  const hand=check([0,1,2,11,12,13,19,20,21,27,27,31,31,31]);
+  assert.equal(hand.fu,40);
+  assert.match(hand.breakdown[1],/連風雀頭 4 ＋ 榮和刻 白 4 ＝ 38 符，進位至 40/);
+});
 test("本人看到捨牌、同巡及立直振聽提示；旁家不會收到",()=>{
   const s=desk(),p=s.players[1];
   p.hand=tiles(ready);
@@ -45,6 +88,38 @@ function added(){
   s.players[1].hand=tiles(ready);
   return s;
 }
+test("沿海桌：四獸與臭平胡原六台封五；台灣連莊加台只算莊家",()=>{
+  const s=desk("singapore"),g=s.game,p=put(s,1,[...ready,7]);
+  p.flowers=tiles([42,43,44,45]);
+  doIt(s,1,"tsumo");
+  const a=g.result.winners[0];
+  assert.equal(a.han,5);
+  assert.match(a.breakdown[0],/四獸齊 5 ＋ 臭平胡 1 ＝ 6 台，封頂計 5 台/);
+  assert.deepEqual(a.payments,[32,0,32,32]);
+  const t=desk("taiwan");
+  Object.assign(t.game,{honba:1,wall:tiles(Array(24).fill(5))});
+  put(t,1,[0,1,2,3,4,5,9,10,11,13,13,18,19,20,23,24,25]);
+  doIt(t,1,"tsumo");
+  const b=t.game.result.winners[0];
+  assert.match(b.breakdown[0],/門清一摸三 3/);
+  assert.match(b.receipt,/涉莊另加 3 台/);
+  assert.equal(b.payments[0]-b.payments[2],30);
+  assert.equal(b.payments[2],b.payments[3]);
+  assert.equal(total(t),0);
+});
+test("四川血流封頂後自摸每家 17，四番封頂和自摸加底各列一次",()=>{
+  const s=desk("river"),g=s.game;
+  g.exchange=undefined;
+  s.players.forEach(p=>p.missingSuit=2);
+  put(s,1,[0,0,0,0,1,1,3,3,4,4,7,7,8,8]);
+  doIt(s,1,"tsumo");
+  const w=g.wins[0];
+  assert.equal(w.han,4);
+  assert.match(w.breakdown[0],/七對 2 ＋ 清一色 2 ＋ 根 1 ＝ 5 番，封頂計 4 番/);
+  assert.match(w.receipt,/每份 16 ＋ 自摸 1/);
+  assert.deepEqual(w.payments,[17,0,17,17]);
+  assert.equal(total(s),0);
+});
 test("日麻：加槓先供榮和；搶槓成功不減牌山、不翻寶牌，原碰保留",()=>{
   const s=added(),g=s.game;
   assert.ok(act(s,0,"added"));
@@ -103,10 +178,13 @@ test("日麻東四流局先結聽牌罰符，再處理終局供託；同分按�
   assert.equal(s.status,"game-end");
   assert.equal(g.riichiSticks,0);
   assert.deepEqual(g.result.deltas,[1334,1333,1333,-4000]);
+  assert.deepEqual(publicView(s,"s1").ledger[0].deltas,g.result.deltas);
+  assert.equal(publicView(s,"s1").ledger[0].deposits,0);
   assert.match(g.result.adjustments.at(-1),/終局供託/);
   assert.throws(()=>doIt(s,0,"next-round"));
   assert.equal(total(s),100000);
   doIt(s,0,"rematch");
+  assert.equal(publicView(s,"s0").ledger,undefined);
   assert.equal(s.game.round,0);
   assert.equal(total(s),100000);
 });
@@ -117,7 +195,14 @@ test("日麻東四莊家聽牌連莊，供託保留；本場與立直棒各列�
   s.players[3].hand=tiles(ready);
   doIt(s,0,"draw");
   assert.equal(s.status,"round-end");
+  const afterFirst=publicView(s,"s0").ledger;
+  assert.equal(afterFirst.length,1);
+  assert.equal(afterFirst[0].deposits,1000);
+  assert.equal(publicView(s).ledger,undefined);
+  assert.throws(()=>doIt(s,1,"next-round"));
+  assert.deepEqual(publicView(s,"s0").ledger,afterFirst);
   doIt(s,0,"next-round");
+  assert.deepEqual(publicView(JSON.parse(JSON.stringify(s)),"s2").ledger,afterFirst);
   assert.equal(s.game.honba,1);
   assert.equal(s.game.riichiSticks,1);
   s.game.firstCycle=false;
@@ -128,7 +213,27 @@ test("日麻東四莊家聽牌連莊，供託保留；本場與立直棒各列�
   assert.equal(w.sticks,1000);
   assert.match(w.receipt,/莊家付 .*每家另付 1 本場 × 100/);
   assert.equal(w.points,w.payments.reduce((a,b)=>a+b)+1000);
+  assert.deepEqual(publicView(s,"s1").ledger.slice(1),afterFirst);
+  assert.equal(publicView(s,"s1").ledger[0].deposits,0);
   assert.equal(total(s),100000);
+});
+test("台灣連莊分帳只留 32 局與數字，不複製暗手、座位憑證或自由說明",()=>{
+  const s=desk("taiwan");
+  for(let i=0;i<34;i++){
+    put(s,0,[0,1,2,3,4,5,9,10,11,13,13,18,19,20,23,24,25]);
+    doIt(s,0,"tsumo");
+    const v=publicView(s,"s2");
+    assert.equal(v.ledger.length,Math.min(32,i+1));
+    const row=v.ledger[0];
+    assert.deepEqual(Object.keys(row).sort(),["dealer","deltas","deposits","honba","round","scores","title"]);
+    assert.equal(row.honba,i);
+    assert.deepEqual(row.scores,s.players.map(p=>p.score));
+    assert.deepEqual(row.deltas,s.game.result.deltas);
+    assert.equal(publicView(s).ledger,undefined);
+    doIt(s,0,"next-round");
+  }
+  assert.equal(s.ledger.length,32);
+  assert.equal(s.ledger.at(-1).honba,2);
 });
 test("立直宣言牌放銃：當次立直無效，先前供託仍由胡家取得",()=>{
   const s=desk(),g=s.game;

@@ -285,6 +285,9 @@ html[data-portable] .downloads {display:none}
 .dialog-heading,.score-title {margin-bottom:16px}
 .score-title {justify-content:flex-start}
 .score-card article {border-top:1px solid var(--line);padding:12px 0}
+.score-formula {margin:6px 0;padding:6px 0;font-size:.9rem}
+.score-formula summary {color:var(--accent-text);font-weight:600;cursor:pointer}
+.score-formula p {margin-block:5px;font-variant-numeric:tabular-nums}
 .win-title,.payments>span,.award-strip {display:flex;align-items:center;gap:8px;justify-content:space-between}
 .win-title b,.payments b {white-space:nowrap;font-variant-numeric:tabular-nums}
 .win-title strong,.payments span {min-width:0;overflow-wrap:anywhere}
@@ -293,6 +296,16 @@ html[data-portable] .downloads {display:none}
 .award-strip .hit .tile-face {outline:2px solid #d29030;outline-offset:0}
 .payments {font-size:.9rem;background:var(--wash);border-radius:8px;margin-block:8px;padding:8px 12px;display:grid;gap:4px}
 .payments>span {gap:12px}
+.ledger {margin-block:10px}
+.ledger summary {cursor:pointer;overflow-wrap:anywhere}
+.ledger>summary {padding:6px 0;font-weight:700}
+.ledger p {color:var(--muted);font-size:.9rem;line-height:1.6}
+.ledger-row {border-top:1px solid var(--line);padding:10px 0;font-size:.9rem}
+.ledger-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
+.ledger-grid>span {display:grid;color:var(--muted);min-width:0}
+.ledger-grid small {font-size:.84rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ledger-grid b {color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ledger-row .payments {margin-block:10px 0}
 .veil {grid-template-columns:minmax(0,1fr)}
 .score-card {min-width:0}
 .score-card article p,.score-card details p,.table-dialog>p {font-size:.94rem;line-height:1.7;color:var(--muted)}
@@ -338,6 +351,8 @@ html[data-portable] .downloads {display:none}
   .game-nav .text-button {font-size:.94rem}
 }
 @media (max-width:660px) {
+  .ledger-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 15px}
+  .ledger-grid>span {grid-template-columns:minmax(0,1fr) auto;gap:4px}
   .region-choices {justify-content:space-between;gap:0}
   .region-choices button {font-size:.91rem;padding-inline:7px}
   .local-search {gap:6px}

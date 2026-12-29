@@ -348,14 +348,14 @@ function win(s: Table, seats: number[], tile: Tile, from?: number) {
   const winners = r.multiRon ? seats : seats.slice(0,1);
   const results = winners.map(seat => {
     const player = s.players[seat];
-    const value = scoreWin(r,player,g,tile,tsumo);
+    const value = scoreWin(r,player,g,tile,tsumo,false,true);
     if (!value) throw new GameError("未符合本桌胡牌條件");
     if(r.id==="zungjung" && !tsumo && value.han>25) {
       const seat=responsibleSeat(g,player.seat,tile.type,from);
       if(seat!==from)value.yaku.push(seat===undefined?"同巡均付":"同巡首打："+s.players[seat].name+" 負責");
     }
     const entry:ResultWinner={seat,fu:0,han:value.han,yaku:value.yaku,points:0,from,tile,payments:[0,0,0,0],
-      hand:sortTiles(tsumo ? player.hand : [...player.hand,tile])};
+      breakdown:value.breakdown,hand:sortTiles(tsumo ? player.hand : [...player.hand,tile])};
     return {entry,extra:value.dealerExtra};
   });
   if(sichuan(r) && from!==undefined)transferKong(s,from,winners);

@@ -11,11 +11,11 @@ import { districtScore, type HandValue } from "./district.ts";
 
 type Score = HandValue;
 
-function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boolean, theoretical: boolean): Score | null {
+function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boolean, theoretical: boolean, explain:boolean): Score | null {
   switch (r.id) {
     case "hk": case "taiwan": case "singapore": case "guangdong":
-      return coastalScore(r.id, s, p, g, tsumo);
-    case "battle": case "river": return sichuanScore(s, p, g, tsumo, theoretical);
+      return coastalScore(r.id, s, p, g, tsumo, explain);
+    case "battle": case "river": return sichuanScore(s, p, g, tsumo, theoretical, explain);
     case "mcr": return mcrScore(s, p, g, tsumo, win);
     case "zungjung": return zungJungScore(s,p,g,win,tsumo);
     case "vintage": return classicalScore(s,p,g,win,tsumo);
@@ -118,7 +118,7 @@ function score(r: Rules, p: Player, g: Game, s: Pattern, win: Tile, tsumo: boole
   return {han:Math.min(han, 6), yaku};
 }
 
-export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean, theoretical = false):Score|null {
+export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean, theoretical = false, explain=false):Score|null {
   if (r.id==="american") return americanScore(p,win,tsumo);
   if (!tsumo && (r.selfDraw || win.type === r.joker)) return null;
   const hand = tsumo ? p.hand : [...p.hand, win];
@@ -126,7 +126,7 @@ export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean
   if (r.id === "hangzhou" && hand.some(t => t.type === 31) && !explosivePair(hand, win, p.melds.length)) return null;
   let best: Score | null = null;
   for (const shape of patterns(r, p, hand, win, tsumo)) {
-    const candidate = score(r, p, g, shape, win, tsumo, theoretical);
+    const candidate = score(r, p, g, shape, win, tsumo, theoretical, explain);
     if (candidate && (!best || candidate.han > best.han)) best = candidate;
   }
   if(!theoretical && !tsumo && (p.passedRon?.includes(win.type) || p.passedRon?.includes(-1) ||

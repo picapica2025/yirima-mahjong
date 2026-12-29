@@ -4,7 +4,7 @@ import type { RuleId } from "./variants.ts";
 
 // Form value and dealer surcharge are separate. All random bonuses are read
 // only after the claim has won priority, never while probing a legal move.
-export type HandValue = {han:number; yaku:string[]; dealerExtra?:number};
+export type HandValue = {han:number; yaku:string[]; dealerExtra?:number; breakdown?:string[]};
 const rank=(t:number)=>t%9+1;
 const copies=(ts:number[],type:number)=>ts.filter(t=>t===type).length;
 const straight=(starts:number[])=>[0,9,18].some(s=>[s,s+3,s+6].every(n=>starts.includes(n)));

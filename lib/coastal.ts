@@ -2,7 +2,7 @@ import type { Pattern } from "./patterns.ts";
 import type { Game, Player } from "./riichi.ts";
 
 type Mode = "hk" | "guangdong" | "taiwan" | "singapore";
-type Score = { han: number; yaku: string[] };
+type Score = { han: number; yaku: string[]; breakdown?:string[] };
 type Add = (name: string, value: number) => void;
 
 const HK_BASE = [0, 0, 0, 8, 16, 24, 32, 48, 64, 96, 128];
@@ -89,7 +89,7 @@ function nineGates(types: number[]) {
 }
 
 export function coastalScore(
-  mode: Mode, shape: Pattern, player: Player, game: Game, tsumo: boolean,
+  mode: Mode, shape: Pattern, player: Player, game: Game, tsumo: boolean, explain=false,
 ): Score | null {
   const hk = mode === "hk";
   const gd = mode === "guangdong";
@@ -122,9 +122,11 @@ export function coastalScore(
   const round = Math.floor(game.round / 4) % 4;
   const flowers = (player.flowers ?? []).map((tile) => tile.type);
   const yaku: string[] = [];
+  const items:string[]=[];
   let han = 0;
   const add: Add = (name, value) => {
     yaku.push(name);
+    if(explain)items.push(name+" "+value);
     han += value;
   };
 
@@ -175,7 +177,13 @@ export function coastalScore(
 
   if ((hk && han < 3) || (sg && han < 1)) return null;
   if (!han) return fixed(tw ? "屁胡" : "雞胡", 0);
-  return { han: Math.min(han, gd ? 3 : limit), yaku };
+  const result:Score={han: Math.min(han, gd ? 3 : limit), yaku};
+  if(explain){
+    const unit=tw || sg?" 台":" 番";
+    result.breakdown=[items.join(" ＋ ")+" ＝ "+han+unit+
+      (result.han<han?"，封頂計 "+result.han+unit:"")];
+  }
+  return result;
 }
 
 export function coastalPayment(

@@ -109,10 +109,17 @@ function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
   const unit=r.manual?"四家確認":r.id==="riichi" && !w.fu?"役滿":r.id==="changsha" && !w.han?"小胡":
     w.han+units(r)+(w.fu>0?" "+w.fu+"符":"");
   const source=w.from===undefined?"自摸":room.players[w.from].name+(w.flowerWin?" 付花":" 放銃");
+  const paidStick=r.id==="riichi" && room.players[w.seat].riichi &&
+    room.game!.result?.deltas?.[w.seat]===w.points-1000;
   return <article>
     <div className="win-title"><strong>{room.players[w.seat].name} · {unit}</strong><b>+{w.points.toLocaleString("zh-TW")} 點</b></div>
     <p>{source}{w.tile?" "+tileName(w.tile):""}　{w.yaku.join("、")}</p>
     {w.receipt && <p>{w.receipt}</p>}
+    {paidStick && <p>本局立直已付 1,000 點，扣除後淨增 {signed(w.points-1000)} 點。</p>}
+    {!!w.breakdown?.length && <details className="score-formula">
+      <summary>{r.id==="riichi"?"番符與基本點":"計分明細"}</summary>
+      {w.breakdown.map((line,i)=><p key={i}>{line}</p>)}
+    </details>}
     {!!w.bonusTiles?.length && <div className="award-strip">
       <b>{w.bonusLabel}</b>
       {w.bonusTiles.map(t=><span key={t.id} className={w.bonusHits?.includes(t.id)?"hit":""}>
@@ -127,6 +134,30 @@ function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
     {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} compact/>)}</div>}
     {!w.flowerWin && <Exposed p={room.players[w.seat]}/>}
   </article>;
+}
+
+function Ledger({room}:{room:RoomView}){
+  if(!room.ledger?.length)return null;
+  return <details className="ledger">
+    <summary>本場分帳（最近 {room.ledger.length} 局）</summary>
+    <p>新局在上，數字為該局淨增減。點開一局看結束時的總分。</p>
+    {room.ledger.map((row,i)=><details className="ledger-row" key={i}>
+      <summary>第 {row.round+1} 局{row.honba && room.rules.id==="riichi"?"・"+row.honba+" 本場":""}
+        {" · "+row.title+" · 莊 "+room.players[row.dealer].name}
+        <span className="ledger-grid">
+          {room.players.map(p=><span key={p.seat}><small>{p.name}</small>
+            <b>{signed(row.deltas[p.seat])}</b></span>)}
+        </span>
+      </summary>
+      <div className="payments">
+        {room.players.map(p=><span key={p.seat}>
+          <span>{winds[(p.seat-row.dealer+4)%4]}家 {p.name}</span>
+          <b>{row.scores[p.seat].toLocaleString("zh-TW")} 點</b>
+        </span>)}
+        {!!row.deposits && <span><span>剩餘供託</span><b>{row.deposits.toLocaleString("zh-TW")} 點</b></span>}
+      </div>
+    </details>)}
+  </details>;
 }
 
 function Result({room,send,busy,error,connection}:Props) {
@@ -149,12 +180,15 @@ function Result({room,send,busy,error,connection}:Props) {
         </div>)}
     </div>
     {!!result.winners.length && <details open={result.winners.length<=3}><summary>胡牌明細（{result.winners.length}）</summary>
+      {!!g.doraIndicators.length && <div className="award-strip"><b>表寶牌指示</b>
+        {g.doraIndicators.map(t=><TileFace key={t.id} compact tile={t}/>)}</div>}
       {!!result.ura?.length && <div className="award-strip"><b>裏寶牌指示</b>
         {result.ura.map(t=><TileFace key={t.id} compact tile={t}/>)}</div>}
       {result.winners.map((w,i)=><ScoreDetail key={i} room={room} w={w}/>)}
     </details>}
     {!!result.adjustments?.length && <details><summary>{room.rules.id==="vintage"?"三家牌值與差額":"其他收付與結算紀錄"}</summary>
       {result.adjustments.map((item,i)=><p key={i}>{item}</p>)}</details>}
+    <Ledger room={room}/>
     <Notice error={error} connection={connection}/>
     <div className="entry-actions">
       <button className="primary-button" disabled={!host||busy}
@@ -243,7 +277,7 @@ export function Board(props:Props) {
           {setup && <p>{american?direction+"傳牌":g.phase==="exchange"?"換三張":"定缺"}　{room.players.filter(p=>p.ready).length}/4</p>}
         </section>
         <div className="ticker"><span>{g.message}</span>
-          <button onClick={()=>open("rivers")}>看完整牌河</button>
+          <button onClick={()=>open("rivers")}>{room.ledger?.length?"牌河與分帳":"看完整牌河"}</button>
         </div>
       </section>
       <section className="hand-dock">
@@ -311,7 +345,7 @@ export function Board(props:Props) {
         <button className="quiet-button" onClick={()=>dialog.current?.close()}>返回牌桌</button>
       </div>
       {panel==="rules"? <RulesSummary rules={r} full/> :
-        <><p>淡色是已被吃碰槓的牌，金框是最近一張。</p>
+        <><Ledger room={room}/><p>淡色是已被吃碰槓的牌，金框是最近一張。</p>
         {room.players.map(p=><Pool p={p} key={p.seat} current={false} expanded side="history" highlight={g.lastDiscard?.tile.id}/>)}
         {g.wins?.map((w,i)=><p key={i}>{room.players[w.seat].name}　
           {w.from===undefined?"自摸":"胡 "+room.players[w.from].name} {w.tile && tileName(w.tile)}　+{w.points}</p>)}</>}

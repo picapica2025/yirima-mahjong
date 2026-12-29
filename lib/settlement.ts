@@ -86,7 +86,7 @@ export function explainPayment(s:Table,w:ResultWinner,extra=0) {
   const parts=w.payments?.filter(Boolean)??[];
   switch(r.id){
     case "taiwan":return "底 30 ＋ "+n+" 台 × 10"+(dealer?"；涉莊另加 "+(1+2*g.honba)+" 台":"");
-    case "hk":return self?"自摸三家各一份":"放銃者獨付雙份";
+    case "hk":return self?"自摸三家各付 "+parts[0]:"放銃者獨付雙份："+parts[0]/2+" × 2";
     case "singapore":case "filipino":case "american":
       return "每份 "+(r.id==="singapore"?2**(n-1):n)+(self?"，三家各兩份":"，銃家兩份，另兩家各一份");
     case "mcr":return "三家各付底 8，"+(self?"各加":"銃家另加")+n+" 分";

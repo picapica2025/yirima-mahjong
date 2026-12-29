@@ -12,8 +12,8 @@ export function sichuanPayment(han: number, tsumo: boolean): number {
 }
 
 export function sichuanScore(
-  shape: Pattern, player: Player, game: Game, tsumo: boolean, theoretical = false,
-): { han: number; yaku: string[] } | null {
+  shape: Pattern, player: Player, game: Game, tsumo: boolean, theoretical = false, explain=false,
+): { han: number; yaku: string[]; breakdown?:string[] } | null {
   if (shape.special !== "normal" && shape.special !== "pairs") return null;
   if (player.missingSuit === undefined || ![0, 1, 2].includes(player.missingSuit)) return null;
   if (player.melds.some((meld) => meld.kind === "chi")) return null;
@@ -28,8 +28,10 @@ export function sichuanScore(
 
   let han = 0;
   const yaku: string[] = [];
+  const items:string[]=[];
   function add(name: string, value = 1) {
     yaku.push(name);
+    if(explain && (value || name==="平胡"))items.push(name+" "+value);
     han += value;
   }
   if (shape.special === "pairs") {
@@ -58,7 +60,8 @@ export function sichuanScore(
     if (tsumo) add("自摸加底", 0);
   }
   if(han>CAP)yaku.push("四番封頂");
-  return { han: Math.min(han, CAP), yaku };
+  return {han:Math.min(han,CAP),yaku,...(explain?{breakdown:[items.join(" ＋ ")+" ＝ "+han+" 番"+
+    (han>CAP?"，封頂計 "+CAP+" 番":"")]}:{})};
 }
 
 function activePlayers(state: RoomState) {
