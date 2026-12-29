@@ -26,7 +26,7 @@ function conservation(s) {
   assert.equal(all.length,deckSize(s.rules),"lost tile");
   for (const p of s.players) {
     assert.ok(p.hand.every(t=>t.type<34 || (s.rules.id==="american" && [46,47].includes(t.type))));
-    const threshold=s.rules.id==="filipino"?27:["shanghai","nanjing","suzhou"].includes(s.rules.id)?31:34;
+    const threshold=["filipino","fuzhou"].includes(s.rules.id)?27:["shanghai","nanjing","suzhou"].includes(s.rules.id)?31:34;
     assert.ok(p.flowers.every(t=>t.type>=threshold));
     if(s.rules.id!=="american")assert.ok(p.hand.every(t=>t.type<threshold));
     if(s.rules.id==="filipino")assert.ok(p.hand.every(t=>t.type<27));

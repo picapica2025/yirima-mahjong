@@ -11,10 +11,11 @@ export function recordKong(g:Game,owner:number,payments:number[]){
   (g.kongLedger??=[]).push({owner,payments});
 }
 
-export function refundKongs(s:RoomState,seat:number,reason:string){
+export function refundKongs(s:RoomState,seat:number,reason:string,lastOnly=false){
   const g=s.game!;
   for(const entry of g.kongLedger??[]){
     if(entry.owner!==seat || entry.refunded || entry.moved)continue;
+    if(lastOnly && entry!==g.kongLedger?.at(-1))continue;
     const recipients:string[]=[];
     entry.payments.forEach((n,i)=>{
       if(!n)return;
@@ -52,7 +53,7 @@ export function localKong(s:Table,p:Player,kind:KongKind,from?:number){
       if(open)only=from;
       each=closed?2:(open?id==="shenzhen":id==="guiyang")?3:1;
       break;
-    case "chifeng":case "liuzhou":each=closed?2:1;break;
+    case "chifeng":case "liuzhou":case "kunming":case "tianjin":each=closed?2:1;break;
     default:return;
   }
   const payments=s.players.map(q=>q===p || (only!==undefined && q.seat!==only)?0:each);
@@ -99,6 +100,9 @@ export function explainPayment(s:Table,w:ResultWinner,extra=0) {
     case "shenzhen":case "guiyang":case "nanjing":case "suzhou":
       return parts.length===1 && parts[0]===n*3?(self?"供槓者":"被搶槓者")+"包三份："+n+" × 3":"";
     case "beijing":return self?"":"放銃者包三份："+n+" × 3";
+    case "tianjin":case "fuzhou":return "三家各付 "+n+" 分";
+    case "kunming":return (n?"每份 "+n:"平胡 0 番按 1 付")+(self?"，三家各兩份":"，銃家兩份，未胡旁家各一份");
+    case "hainan":return parts.length===1?"責任家包三份："+n+" × 3":self?"三家各付 "+n:"銃家付 "+2*n+"，另兩家各付 "+n;
     case "zungjung":return "總收 "+n+" × 3，按責任分攤";
     case "classic":case "custom":case "wuhan":case "shenyang":case "hangzhou":case "red":case "guangdong":
       return "每份 "+2**n+"，共 "+parts.length+" 份";

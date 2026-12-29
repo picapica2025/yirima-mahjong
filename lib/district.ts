@@ -4,7 +4,7 @@ import type { RuleId } from "./variants.ts";
 
 // Form value and dealer surcharge are separate. All random bonuses are read
 // only after the claim has won priority, never while probing a legal move.
-export type HandValue = {han:number; yaku:string[]; dealerExtra?:number; breakdown?:string[]};
+export type HandValue = {han:number; yaku:string[]; dealerExtra?:number; breakdown?:string[]; liability?:boolean};
 const rank=(t:number)=>t%9+1;
 const copies=(ts:number[],type:number)=>ts.filter(t=>t===type).length;
 const straight=(starts:number[])=>[0,9,18].some(s=>[s,s+3,s+6].every(n=>starts.includes(n)));
@@ -25,6 +25,28 @@ export function districtScore(id:RuleId,s:Pattern,p:Player,g:Game,win:Tile,tsumo
   function twice(label:string){han*=2;yaku.push(label+" ×2");}
   const fixed=(label:string,value:number)=>({han:value,yaku:[label+" "+value]});
   switch(id){
+    case "kunming":{
+      if(sky && g.dealer===p.seat && !g.turn)return fixed("天胡",12);
+      if(pairs && roots>=2)return fixed("雙龍七對",8);
+      if(pairs && roots)return fixed("龍七對",4);
+      if(pure)return fixed("清一色",4);
+      if(kongDraw)return fixed("槓上花",4);
+      if(tsumo && !g.wall.length)return fixed("海底撈月",4);
+      if(pairs)return fixed("七對",2);
+      if(s.special==="scattered")return types.filter(t=>t>=27).length===7?fixed("七星",2):fixed("軟爛",1);
+      return s.special==="terminals"?fixed("么牌",1):fixed("平胡",0);
+    }
+    case "hainan":{
+      const seat=(p.seat-g.dealer+4)%4, prevailing=Math.floor(g.round/4)%4;
+      const gate=s.special==="orphans"?"十三幺":pairs?"七對":pure?"清一色":pung?"碰碰胡":
+        closed?"門清":pair>=0 && pair<27 && [2,5,8].includes(rank(pair))?"二五八將":
+        seq.length===4?"四順":p.flowers?.some(t=>t.type===34+seat || t.type===38+seat)?"正花":
+        tri.includes(27+seat)?"門風刻":tri.includes(27+prevailing)?"令風刻":
+        tri.some(t=>t>=31)?"三元刻":mixed?"混一色":"";
+      if(!gate && !tsumo && !rob)return null;
+      const value=s.special==="orphans"?13:kongDraw?3:tsumo || pairs || pure || pung?2:1;
+      return {han:value,yaku:[(gate||"無番")+(kongDraw?"槓開":rob?"搶槓":tsumo?"自摸":"")+" "+value],liability:rob && !gate};
+    }
     case "shaanxi":
       if(pair<0 || pair>=27 || ![2,5,8].includes(rank(pair)))return null;
       return fixed("二五八硬將"+(tsumo?"自摸":rob?"搶槓":"點胡"),tsumo?2:1);

@@ -8,6 +8,7 @@ import { explosivePair, patterns, type Pattern } from "./patterns.ts";
 import type { Game, Player, Tile } from "./riichi.ts";
 import type { Rules } from "./variants.ts";
 import { districtScore, type HandValue } from "./district.ts";
+import { fuzhouScore, tianjinScore } from "./local-special.ts";
 
 type Score = HandValue;
 
@@ -122,6 +123,8 @@ export function scoreWin(r: Rules, p: Player, g: Game, win: Tile, tsumo: boolean
   if (r.id==="american") return americanScore(p,win,tsumo);
   if (!tsumo && (r.selfDraw || win.type === r.joker)) return null;
   const hand = tsumo ? p.hand : [...p.hand, win];
+  if(r.id==="tianjin")return tsumo?tianjinScore(r,p,g,win):null;
+  if(r.id==="fuzhou")return fuzhouScore(r,p,g,win,hand,tsumo);
   if (p.missingSuit !== undefined && hand.some(t => Math.floor(t.type / 9) === p.missingSuit)) return null;
   if (r.id === "hangzhou" && hand.some(t => t.type === 31) && !explosivePair(hand, win, p.melds.length)) return null;
   let best: Score | null = null;
@@ -142,6 +145,9 @@ export function payment(r: Rules, g: Game, han: number, winner: number, payer: n
   switch (r.id) {
     case "changsha": return owes ? han ? han*6+Number(dealer) : 1+Number(dealer) : 0;
     case "shaanxi":return owes ? han*(dealer?2:1):0;
+    case "fuzhou":case "tianjin":return han;
+    case "kunming":return Math.max(1,han)*(owes?2:1);
+    case "hainan":return han*(!self && owes?2:1);
     case "chifeng":{
       if(!owes)return 0;
       if(self)return han*(dealer?4:2);

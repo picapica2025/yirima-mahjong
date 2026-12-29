@@ -54,6 +54,7 @@ export type ResultWinner = {
   receipt?: string;
   breakdown?: string[];
   flowerWin?: boolean;
+  goldWin?: boolean;
 };
 export type RoundResult = {
   kind: "ron" | "tsumo" | "draw";
@@ -105,6 +106,7 @@ export type Game = {
   afterFlower?: boolean;
   robKan?: boolean;
   pendingKan?: "added" | "ankan";
+  grabGold?: boolean;
   noSwap?: number[];
   firstCycle?: boolean;
   declaredSeat?: number;

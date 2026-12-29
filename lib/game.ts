@@ -134,7 +134,7 @@ function handNote(p:Player,r:Rules){
   }
   if(p.passedRon?.length)notes.push(p.passedRon.includes(-1)?"過胡，出牌後才可再接炮":
     "過胡，摸碰槓前不能接 "+p.passedRon.map(tileText).join("、"));
-  if(p.passedValue!==undefined)notes.push("過胡，摸碰槓前只可接高於 "+p.passedValue+(r.id==="changsha"?" 項大胡":" 番")+" 的牌");
+  if(p.passedValue!==undefined)notes.push("過胡，"+(r.chi?"摸吃碰槓":"摸碰槓")+"前只可接高於 "+p.passedValue+(r.id==="changsha"?" 項大胡":" 番")+" 的牌");
   return notes.join(" · ") || undefined;
 }
 
@@ -160,7 +160,7 @@ export function publicView(s: RoomState, token?: string) {
     game:g && {
       phase:g.phase, dealer:g.dealer, round:g.round, honba:g.honba, riichiSticks:g.riichiSticks,
       current:g.current, wallCount:Math.max(0,g.wall.length - (r.id === "riichi" ? 0 : r.reserve)),
-      charleston:g.charleston,
+      charleston:g.charleston, grabGold:g.grabGold,
       doraIndicators:g.doraIndicators, indicator:g.indicator, lastDiscard:g.lastDiscard, claimDeadline:g.claimDeadline,
       drawnId:viewer && viewer.seat === g.current && g.phase === "discard" ? g.lastDrawnId : undefined,
       message:g.message, turn:g.turn, needsTick:!!pendingBot(s),

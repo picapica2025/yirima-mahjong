@@ -3,6 +3,7 @@ export type RuleId = "riichi" | "classic" | "hk" | "guangdong" | "taiwan" | "sin
   "battle" | "river" | "mcr" | "changsha" | "hangzhou" | "red" | "shenyang" | "custom" |
   "shaanxi" | "zhengzhou" | "pingdu" | "chifeng" | "hefei" | "wuhu" | "nanjing" | "suzhou" |
   "zhuanzhuan" | "shenzhen" | "liuzhou" | "guiyang" |
+  "fuzhou" | "hainan" | "kunming" | "tianjin" |
   "shanghai" | "beijing" | "wuhan" | "zungjung" | "american" | "filipino" | "vintage";
 
 export type Rules = {
@@ -18,6 +19,7 @@ export type Rules = {
   pairs: boolean;
   orphans: boolean;
   joker: number;
+  secondJoker?: number;
   min: number;
   rounds: number;
   reserve: number;
@@ -29,8 +31,10 @@ export const tileText = (type: number) => type < 27 ? (type % 9 + 1) + suits[Mat
 export const deckSize = (r: Rules) => r.id==="american"||r.id==="suzhou"?152:r.id==="hefei"?84:108 + (r.honors === "all" ? 28 : r.honors === "red" ? 4 : 0) + r.flowers;
 export const sichuan = (r: Rules) => r.id === "battle" || r.id === "river";
 export const eightSuit = (r: Rules) => ["hefei","pingdu","wuhu"].includes(r.id);
+export const isWild = (r:Rules,t:number) => r.joker===t || r.secondJoker===t;
+export const repeats = (r:Rules) => ["taiwan","shaanxi","chifeng","hainan","fuzhou"].includes(r.id);
 export const units = (r: Rules) => r.id==="hefei"?"咀":r.id==="nanjing"||r.id==="suzhou"?"花":
-  r.id==="changsha"?"項大胡": ["shaanxi","zhengzhou","pingdu","chifeng","wuhu","zhuanzhuan","shenzhen","liuzhou","guiyang"].includes(r.id)?"分": r.id === "taiwan" || r.id === "singapore" ? "台" : r.id === "mcr" ? "分" :
+  r.id==="changsha"?"項大胡": ["shaanxi","zhengzhou","pingdu","chifeng","wuhu","zhuanzhuan","shenzhen","liuzhou","guiyang","tianjin","hainan","fuzhou"].includes(r.id)?"分": r.id === "taiwan" || r.id === "singapore" ? "台" : r.id === "mcr" ? "分" :
   r.id==="filipino"?"倍":["zungjung","american","vintage"].includes(r.id) ? "分" : r.id==="shanghai" || r.id==="beijing" ? "點／份" : "番";
 export const baseRules: Rules = {
   id: "classic", cards: 13, honors: "all", flowers: 0, chi: true, pon: true,
@@ -240,6 +244,30 @@ export const editions: Record<RuleId, Edition> = {
     guide:"只有數牌，不吃。平胡無豆須自摸，已槓、大牌、熱炮或搶補槓可點胡。胡後翻餘牆首張，同門下一張與一索是雞。手牌、副露、未被取走的捨牌都計，翻九索時一索算雙。",
     pay:"平胡 1、大對 5、七對 7、龍七或清一色 10、清大對 15、清七對 17、清龍七 20。自摸各付，點炮獨付，搶槓包三份。每雞另收三家各 1。直槓供牌者付 1，暗槓各 2、補槓各 3。熱炮燒豆和雞。",
     sample:[18,8,0,18,18],options:{...sc,multiRon:false},
+  },
+  fuzhou:{
+    label:"福州金雀",group:"地方",brief:"十六張，三十六花，開牌可搶金。",
+    guide:"五組一對。字牌、八花全補；牌尾翻到花算莊家的，再翻到數牌為金。金不能打、不能吃碰槓。開金時可搶金，莊須先選一張非金換出，莊起依座次截胡。",
+    pay:"底 3，金和花每張加 1，四同字、四季、四君子每套另加 2；明槓加 1、暗槓加 2，每連莊加 2。點胡 ×1、自摸 ×2、三金倒 ×3、金雀 ×4、搶金 ×5、金龍 ×8，依本館取高。三家各付。",
+    sample:[27,34,21,21,21],options:{cards:16,flowers:8,pairs:false,orphans:false,multiRon:false},
+  },
+  tianjin:{
+    label:"天津雙混",group:"地方",brief:"翻牌和下一張都是混兒，只自摸。",
+    guide:"不吃、不接炮、不搶槓。翻牌及同門下一張都是混兒，九接一，北接東，字牌白中發循環。不能打混或用混碰槓。四組一對，開提溜，無七對。",
+    pay:"每家付：提溜 1，捉五萬 3，龍 4，捉五龍 7。無混、混兒吊、本混龍、槓開各翻倍，捉五僅可配雙混吊。明槓各 1、暗槓各 2，流局照計。不拉莊。",
+    sample:[3,4,5,9,10],options:{chi:false,selfDraw:true,multiRon:false,pairs:false,orphans:false},
+  },
+  kunming:{
+    label:"昆明軟爛",group:"地方",brief:"可吃碰槓，軟爛、七星、么牌都能胡。",
+    guide:"同門相隔至少三、字不重可胡軟爛，集齊七字成七星。么牌只含一九和字，不要求四組一對。兩種都須無副露。過胡到摸吃碰槓前只可接更高番。",
+    pay:"平胡 0 番按 1 付，軟爛、么牌 1，七星、七對 2，龍七、清一色、槓花、海底自摸 4，雙龍七 8，天胡 12，取最高。自摸各雙，點炮雙、旁家單，胡家不互付。明槓各 1、暗槓各 2，槓炮退最後一槓。",
+    sample:[0,3,7,27,31],options:{orphans:false},
+  },
+  hainan:{
+    label:"海南有番",group:"地方",brief:"有番可接炮，無番靠自摸或搶槓。",
+    guide:"八花，留尾 15 張。門清、二五八將、四順、正花、門風刻、令風刻、三元刻、混一色或大牌均為有番，可接炮。自摸不限。四局一令，東南西北共十六局。",
+    pay:"番是資格，不累乘。平胡 1，自摸、七對、碰碰、清一色 2，槓開 3，十三幺 13，取高。自摸三家各付；點炮雙份、旁家單份。無番搶補槓或雙方三道包牌時，責任家獨付三份。",
+    sample:[34,38,13,13,27],options:{flowers:8,reserve:15,rounds:16,multiRon:false},
   },
   custom: {
     label: "自訂房規", group: "自訂", brief: "按你們習慣的牌組、吃碰與起胡番數開桌。",

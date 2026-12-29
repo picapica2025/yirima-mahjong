@@ -2,7 +2,7 @@ import { countsFor, isKokushi, type Player, type Tile } from "./riichi.ts";
 import { eightSuit, type Rules } from "./variants.ts";
 
 export type Pattern = {
-  special: "normal" | "pairs" | "orphans" | "four-red" | "seven-knitted" | "unconnected" | "knitted" | "siete" | "scattered" | "all-258";
+  special: "normal" | "pairs" | "orphans" | "four-red" | "seven-knitted" | "unconnected" | "knitted" | "siete" | "scattered" | "all-258" | "terminals";
   pair: number;
   sequences: number[];
   triplets: number[];
@@ -28,7 +28,7 @@ export function playableTypes(r: Rules) {
 
 export function replacesTile(r:Rules,type:number) {
   if(r.id==="american")return false;
-  if(r.id==="filipino")return type>=27;
+  if(r.id==="filipino" || r.id==="fuzhou")return type>=27;
   return type>=(["shanghai","nanjing","suzhou"].includes(r.id)?31:34);
 }
 
@@ -83,6 +83,11 @@ function decompositions(counts: number[], wild: number, sets: number, needsPair:
   return visit(sets, wild, needsPair ? -1 : -2);
 }
 
+// Input is the remaining physical counts after reserving any compulsory sets.
+export function completes(counts:number[],wild:number,sets:number,pair:boolean) {
+  return sets>=0 && wild>=0 && decompositions(counts,wild,sets,pair,()=>true);
+}
+
 export function explosivePair(hand: Tile[], win: Tile, melds: number) {
   const before = hand.filter(t => t.id !== win.id);
   const counts = countsFor(before);
@@ -110,7 +115,9 @@ function groupings(r: Rules, player: Player, hand: Tile[], win: Tile, tsumo: boo
   const concealedTriplets = player.melds.filter(m => !m.open).map(m => m.tiles[0].type);
   const sequences = player.melds.filter(m => m.kind === "chi").map(m => Math.min(...m.tiles.map(t => t.type)));
   const base = { types, pair: -1, triplets, concealedTriplets, sequences, kans, twoSided: false, multiWait: false };
-  if(r.id==="liuzhou" && !player.melds.length && new Set(types).size===14 && suitSizes(types).every(Boolean)
+  if(r.id==="kunming" && !player.melds.length && types.every(t=>t>=27 || t%9===0 || t%9===8))
+    result.push({...base,special:"terminals"});
+  if((r.id==="liuzhou" || r.id==="kunming") && !player.melds.length && new Set(types).size===14 && suitSizes(types).every(Boolean)
     && types.every(t=>t>=27 || types.every(other=>Math.floor(t/9)!==Math.floor(other/9) || t===other || Math.abs(t-other)>=3)))
     result.push({...base,special:"scattered"});
   if(r.id==="changsha" && types.every(t=>t<27 && [1,4,7].includes(t%9))) result.push({...base,special:"all-258"});

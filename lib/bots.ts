@@ -1,7 +1,7 @@
 import type { Game, Player, Tile } from "./riichi.ts";
 import { countsFor } from "./riichi.ts";
 import type { Action, Choice } from "./table.ts";
-import { eightSuit, type Rules } from "./variants.ts";
+import { eightSuit, isWild, type Rules } from "./variants.ts";
 import { suitSizes } from "./patterns.ts";
 import { cardPaths, joker } from "./american.ts";
 
@@ -38,7 +38,7 @@ export function botMove(p: Player, r: Rules, turn: Pick<Game,"lastDrawnId"|"turn
   const eyes = (type:number)=>type<27 && [1,4,7].includes(type%9);
   const pairs = counts.filter((number,t)=>number>=2 && eyes(t)).length;
   const affinity = (t: Tile) => {
-    if (t.type === r.joker) return 100;
+    if (isWild(r,t.type)) return 100;
     const same = counts[t.type];
     let value = same >= 3 ? 14 : same === 2 ? 6 : 0;
     if (t.type < 27) {

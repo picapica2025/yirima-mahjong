@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { RoomView } from "../lib/game";
-import { customChoices, deckSize, editions, preset, readRules, ruleIds, tileText, units, winds, type Rules, type RuleId } from "../lib/variants";
+import { customChoices, deckSize, editions, preset, readRules, repeats, ruleIds, tileText, units, winds, type Rules, type RuleId } from "../lib/variants";
 import { TileFace } from "./tiles";
 import { lines } from "../lib/american";
 
@@ -14,6 +14,7 @@ function ruleFact(r:Rules){
   if(r.min)return r.min+units(r)+"起胡";
   const gate:Partial<Record<RuleId,string>>={
     hefei:"八枝起胡",pingdu:"同門八張",wuhu:"同門八支",shaanxi:"二五八硬將",
+    fuzhou:"三十六花",tianjin:"雙混兒",kunming:"可胡軟爛",hainan:"有番接炮",
     suzhou:"三摸四銃",nanjing:"開門看花",shenyang:"須開門",wuhan:"須開口",
     shanghai:"先敲再胡",american:"按牌卡",shenzhen:"自摸或搶槓",guiyang:"平胡看豆",
     changsha:"小胡二五八",battle:"換三張、定缺",river:"換三張、定缺",
@@ -53,7 +54,7 @@ export function RulesSummary({rules:r,full=false}:{rules:Rules;full?:boolean}) {
       <h3>本館牌卡 · {lines.length} 種</h3>
       {lines.map(l=><p key={l.name}><b>{l.name} · {l.points} 分{l.closed?" · 門清":""}</b><br/>{l.text}</p>)}
     </div>}
-    {r.id !== "riichi" && <p>{["taiwan","shaanxi","chifeng"].includes(r.id)?"莊胡或流局連莊。":["shenzhen","changsha","suzhou"].includes(r.id)?"胡家接莊，多響取近家，流局原莊。":"每局輪莊。"}友局採本站列出的牌例，分數只作遊戲紀錄。</p>}
+    {r.id !== "riichi" && <p>{repeats(r)?"莊胡或流局連莊。":r.id==="kunming"?"胡家接莊，多響由放炮家接莊，流局輪莊。":["shenzhen","changsha","suzhou"].includes(r.id)?"胡家接莊，多響取近家，流局原莊。":"每局輪莊。"}友局採本站列出的牌例，分數只作遊戲紀錄。</p>}
   </div>;
   return <div className="rule-summary">
     <div className="facts">{notes.map(text=><span key={text}>{text}</span>)}</div>

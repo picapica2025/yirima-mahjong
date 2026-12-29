@@ -1,14 +1,15 @@
 import { type Game, type RoomState, type Player, type Tile, type ClaimOption, type ClientAction,
   GameError, chiOptions, countsFor, randomInt, sortTiles } from "./riichi.ts";
 import { knockDiscards, playableTypes, replacesTile } from "./patterns.ts";
-import { localDraw, localKong, transferKong, bonusPayment, settleChickens, explainPayment } from "./settlement.ts";
+import { localDraw, localKong, transferKong, bonusPayment, settleChickens, explainPayment, refundKongs } from "./settlement.ts";
+import { canGrab } from "./local-special.ts";
 import type {ResultWinner} from "./riichi.ts";
 import { payment, scoreWin } from "./scoring.ts";
 import { responsibleSeat } from "./zungjung.ts";
 import { settleOtherHands } from "./world.ts";
 import { americanCalls, joker, flower, passes } from "./american.ts";
 import { settleKong, settleWall, sichuanPayment } from "./sichuan.ts";
-import { sichuan, tileText, type Rules } from "./variants.ts";
+import { isWild, repeats, sichuan, tileText, type Rules } from "./variants.ts";
 
 export type Action = ClientAction | { type:"exchange"; tileIds:number[] } |
   { type:"missing"; suit:number } |
@@ -108,6 +109,21 @@ export function startTable(state: RoomState, round: number, dealer: number, honb
   for (let i = 0; i < r.cards; i++) for (const p of s.players) deal(s, p);
   deal(s, s.players[dealer]);
   if(taiwanFlowers(s))return state;
+  if(r.id==="tianjin"){
+    s.game.indicator=s.game.wall.pop()!;
+    r.joker=s.game.indicator.type;
+    r.secondJoker=jokerAfter("beijing",r.joker);
+  }
+  if(r.id==="fuzhou"){
+    let indicator=s.game.wall.pop()!;
+    while(replacesTile(r,indicator.type)){
+      s.players[dealer].flowers!.push(indicator);
+      indicator=s.game.wall.pop()!;
+    }
+    s.game.indicator=indicator;
+    r.joker=indicator.type;
+    offerGold(s);
+  }
   if(r.id==="beijing" || r.id==="wuhan") {
     s.game.indicator=s.game.wall.pop()!;
     r.joker=jokerAfter(r.id,s.game.indicator.type);
@@ -181,8 +197,10 @@ function prepare(s: Table, p: Player, a: Action) {
   }
 }
 
+const lockedWild=(r:Rules)=>r.id==="fuzhou" || r.id==="tianjin";
 function legalDiscards(s: Table, p: Player) {
   if (p.wins || p.knocked) return p.hand.filter(t => t.id === s.game.lastDrawnId);
+  if(lockedWild(s.rules))return p.hand.filter(t=>!isWild(s.rules,t.type));
   if (s.rules.id==="beijing" && p.hand.some(t=>t.type!==s.rules.joker))
     return p.hand.filter(t=>t.type!==s.rules.joker);
   const missing = p.hand.filter(t => suit(t) === p.missingSuit);
@@ -191,7 +209,7 @@ function legalDiscards(s: Table, p: Player) {
 
 function canKong(s: Table, p: Player, t: Tile) {
   return !p.wins && !p.knocked && !splitEnd(s) && (s.rules.pon || s.rules.id==="hefei")
-    && t.type !== s.rules.joker && suit(t) !== p.missingSuit && toGo(s) > 0;
+    && !isWild(s.rules,t.type) && suit(t) !== p.missingSuit && toGo(s) > 0;
 }
 
 function redeemChoices(s:Table,p:Player) {
@@ -243,7 +261,8 @@ export function tableChoices(state: RoomState, seat: number): Choice[] {
   }
   if (g.current !== seat) return manual;
   if (g.phase === "draw") return [{type:"draw",label:"摸牌"},...manual];
-  const options: Choice[] = [{type:"discard",label:"打出",tileIds:legalDiscards(s,p).map(t => t.id)}];
+  const tileIds=legalDiscards(s,p).map(t=>t.id);
+  const options: Choice[] = tileIds.length?[{type:"discard",label:"打出",tileIds}]:[];
   const tile = drawn(s,p);
   if(s.rules.id==="shanghai" && !p.knocked && toGo(s)){
     const ids=knockDiscards(s.rules,p);
@@ -314,12 +333,12 @@ function finish(s: Table, empty: boolean) {
       return hand ? sichuanPayment(hand.han,false) : null;
     });
   }
-  const repeat = !!g.proposal?.repeat || (["taiwan","chifeng","shaanxi"].includes(s.rules.id)
+  const repeat = !!g.proposal?.repeat || (repeats(s.rules)
     && (!wins.length || wins.some(w => w.seat === g.dealer)));
   const last = !repeat && g.round + 1 >= s.rules.rounds;
-  const title = !wins.length ? "流局" : sichuan(s.rules) ? (empty ? "牌牆已盡" : "三家已胡") :
+  const title = !wins.length ? "流局" : g.grabGold?"搶金":sichuan(s.rules) ? (empty ? "牌牆已盡" : "三家已胡") :
     wins.length > 1 ? "一炮多響" : wins[0].from === undefined ? "自摸" : "胡牌";
-  g.message = !wins.length ? "本局無人胡牌" : sichuan(s.rules) ?
+  g.message = !wins.length ? "本局無人胡牌" : g.grabGold?s.players[wins[0].seat].name+" 搶金":sichuan(s.rules) ?
     "本局共胡了 " + wins.length + " 次" :
     wins.map(w => s.players[w.seat].name).join("、") + (wins[0].from === undefined ? " 自摸" : " 胡了 " + s.players[wins[0].from].name + " 的牌");
   g.result = {
@@ -356,14 +375,22 @@ function win(s: Table, seats: number[], tile: Tile, from?: number) {
     }
     const entry:ResultWinner={seat,fu:0,han:value.han,yaku:value.yaku,points:0,from,tile,payments:[0,0,0,0],
       breakdown:value.breakdown,hand:sortTiles(tsumo ? player.hand : [...player.hand,tile])};
-    return {entry,extra:value.dealerExtra};
+    if(g.grabGold)entry.goldWin=true;
+    let bao=false;
+    if(r.id==="hainan" && from!==undefined){
+      const three=(a:Player,b:number)=>a.melds.filter(m=>m.open && m.from===b).length>=3;
+      bao=!!value.liability || three(player,from) || three(s.players[from],seat);
+      if(bao)entry.yaku.push(value.liability?"無番搶槓包三家":"三道包牌");
+    }
+    return {entry,extra:value.dealerExtra,bao};
   });
   if(sichuan(r) && from!==undefined)transferKong(s,from,winners);
-  for (const {entry:w,extra} of results) {
+  if(r.id==="kunming" && from!==undefined && g.afterKan && !g.robKan)refundKongs(s,from,"槓炮退槓",true);
+  for (const {entry:w,extra,bao} of results) {
     const adjust=bonusPayment(s,w);
     for (const payer of s.players) {
-      if (!active(s,payer)) continue;
-      const amount = adjust(payment(r,g,w.han,w.seat,payer.seat,from,extra),payer.seat);
+      if (!active(s,payer) || r.id==="kunming" && winners.includes(payer.seat)) continue;
+      const amount = bao?(from===payer.seat?w.han*3:0):adjust(payment(r,g,w.han,w.seat,payer.seat,from,extra),payer.seat);
       w.payments![payer.seat]=amount;
       payer.score -= amount;
       w.points += amount;
@@ -428,7 +455,7 @@ function offer(s: Table, from: number, tile: Tile, rob = false) {
   updateVisible(s,tile);
   for (const seat of order(from)) {
     const p = s.players[seat];
-    if (!active(s,p) || p.missingSuit === suit(tile) || tile.type === r.joker) continue;
+    if (!active(s,p) || p.missingSuit === suit(tile) || isWild(r,tile.type)) continue;
     const options: ClaimOption[] = [];
     if (!r.manual && scoreWin(r,p,g,tile,false)) options.push({kind:"ron", label:rob ? "搶槓胡" : "胡牌", consumeIds:[]});
     if(r.id==="american" && toGo(s)) {
@@ -436,8 +463,11 @@ function offer(s: Table, from: number, tile: Tile, rob = false) {
     } else if (!rob && !p.wins && !p.knocked && toGo(s) && !splitEnd(s)) {
       const matching = p.hand.filter(t => t.type === tile.type).map(t => t.id);
       if (r.pon && matching.length === 3 && canKong(s,p,tile)) options.push({kind:"kan", label:"明槓", consumeIds:matching});
-      if (matching.length >= 2 && r.pon) options.push({kind:"pon", label:"碰", consumeIds:matching.slice(0,2)});
-      if (r.chi && seat === (from+1)%4) options.push(...chiOptions(p.hand.filter(t=>t.type!==r.joker),tile));
+      const natural=p.hand.filter(t=>!isWild(r,t.type));
+      if (!lockedWild(r) || natural.length>2){
+        if (matching.length >= 2 && r.pon) options.push({kind:"pon", label:"碰", consumeIds:matching.slice(0,2)});
+        if (r.chi && seat === (from+1)%4) options.push(...chiOptions(natural,tile));
+      }
     }
     if (options.length || (r.manual && !r.selfDraw)) g.claimOptions[seat] = options;
   }
@@ -451,7 +481,58 @@ function offer(s: Table, from: number, tile: Tile, rob = false) {
   g.message = s.players[from].name + (rob ? " 要補槓 " : " 打出 ") + tileText(tile.type);
 }
 
+// The exposed gold tile is not a discard. Until the responses resolve it
+// stays with the indicator, including across a saved/reopened room.
+export function offerGold(s:Table){
+  const g=s.game, gold=g.indicator!;
+  for(const p of s.players){
+    const options:ClaimOption[]=[];
+    if(p.seat===g.dealer){
+      for(const t of sortTiles(p.hand)){
+        if(isWild(s.rules,t.type))continue;
+        if(canGrab(s.rules,p,[...p.hand.filter(v=>v.id!==t.id),gold]))
+          options.push({kind:"ron",label:"打"+tileText(t.type)+"搶金",consumeIds:[t.id]});
+      }
+    }else if(canGrab(s.rules,p,[...p.hand,gold])){
+      options.push({kind:"ron",label:"搶金",consumeIds:[]});
+    }
+    if(options.length)g.claimOptions[p.seat]=options;
+  }
+  if(!Object.keys(g.claimOptions).length)return;
+  g.grabGold=true;
+  g.phase="claim";
+  g.claimDeadline=Date.now()+25000;
+  g.message="開金 "+tileText(gold.type)+"，等候搶金";
+}
+
+function resolveGold(s:Table){
+  const g=s.game, gold=g.indicator!;
+  const seat=[g.dealer,...order(g.dealer)].find(i=>g.claimResponses[i]?.kind==="ron");
+  if(seat===undefined){
+    clearClaims(g);
+    g.grabGold=undefined;
+    g.phase="discard";
+    g.message="無人搶金，"+s.players[g.dealer].name+" 請出牌";
+    return;
+  }
+  const p=s.players[seat];
+  if(seat===g.dealer){
+    const id=g.claimResponses[seat]!.consumeIds[0];
+    const out=p.hand.find(t=>t.id===id);
+    if(!out || isWild(s.rules,out.type))throw new GameError("請選一張非金手牌");
+    p.hand=p.hand.filter(t=>t.id!==id);
+    p.discards.push({tile:out});
+  }
+  p.hand.push(gold);
+  g.indicator=undefined;
+  g.current=seat;
+  g.lastDrawnId=gold.id;
+  win(s,[seat],gold);
+  g.grabGold=undefined;
+}
+
 function resolve(s: Table) {
+  if(s.game.grabGold)return resolveGold(s);
   const g = s.game, {tile,from} = g.lastDiscard!;
   const bySeat = order(from);
   const winners = bySeat.filter(i => g.claimResponses[i]?.kind === "ron");
@@ -461,7 +542,7 @@ function resolve(s: Table) {
     if(id==="shanghai")p.missed=true;
     if(id==="shaanxi")(p.passedRon??=[]).push(tile.type);
     if(id==="pingdu" || id==="chifeng")p.passedRon=[-1];
-    if(id==="changsha" || sichuan(s.rules))p.passedValue=scoreWin(s.rules,p,g,tile,false)?.han;
+    if(id==="changsha" || id==="kunming" || sichuan(s.rules))p.passedValue=scoreWin(s.rules,p,g,tile,false)?.han;
   }
   if (winners.length) return win(s,winners,tile,from);
   if (g.robKan) return completeAdded(s,s.players[from],tile);
@@ -563,7 +644,8 @@ export function actAtTable(state: RoomState, p: Player, a: Action) {
       if (s.status !== "round-end") throw new GameError("本局尚未結束");
       const keep = g.result?.dealerContinues;
       const takeSeat=["changsha","shenzhen","suzhou"].includes(s.rules.id);
-      const dealer=takeSeat?(g.wins?.[0]?.seat??g.dealer):keep?g.dealer:(g.dealer+1)%4;
+      const dealer=s.rules.id==="kunming" && g.wins?.length?(g.wins.length>1?g.wins[0].from!:g.wins[0].seat):
+        takeSeat?(g.wins?.[0]?.seat??g.dealer):keep?g.dealer:(g.dealer+1)%4;
       startTable(s,keep ? g.round : g.round+1,dealer,dealer===g.dealer ? g.honba+1 : 0);
     }
     return;

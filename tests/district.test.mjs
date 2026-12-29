@@ -6,6 +6,8 @@ import {deckSize, editions, preset, readRules, ruleIds} from "../lib/variants.ts
 import {localMatches,regions} from "../lib/regions.ts";
 import {localKong,localDraw,settleChickens} from "../lib/settlement.ts";
 import {botMove} from "../lib/bots.ts";
+import {offerGold,jokerAfter} from "../lib/table.ts";
+import {completes} from "../lib/patterns.ts";
 
 let serial=1000;
 test("每種地方桌恰有一個分類，繁簡、空格、麻將字尾均可搜尋",()=>{
@@ -30,7 +32,8 @@ function desk(id){
 function fixture(id,wall=[6,10,14,18,19,22,24,26]){
   const s=desk(id);
   for(const p of s.players){p.hand=[];p.flowers=[];p.melds=[];p.discards=[];}
-  Object.assign(s.game,{firstCycle:false,turn:12,wall:tiles(wall),phase:"discard"});
+  Object.assign(s.game,{firstCycle:false,turn:12,wall:tiles(wall),phase:"discard",
+    grabGold:undefined,claimOptions:{},claimResponses:{},claimDeadline:undefined});
   return s;
 }
 function set(s,i,hand){
@@ -278,4 +281,261 @@ test("長沙：尾張自摸用胡張作一鳥，不能把摸完後的空牆當�
   assert.deepEqual(w.bonusTiles,[w.tile]);
   assert.ok(w.yaku.includes("海底撈月"));
   assert.deepEqual(w.payments,[14,0,6,6]);
+});
+
+function tjValue(types,first=31,game={}){
+  const hand=tiles(types);
+  const r={...preset("tianjin"),joker:first,secondJoker:jokerAfter("beijing",first)};
+  return scoreWin(r,{hand,melds:[],seat:1,discards:[]},game,hand.at(-1),true);
+}
+
+test("天津雙混：本混、下混都不打不槓，九、北、白和發的循環",()=>{
+  const s=desk("tianjin");
+  assert.equal(s.rules.joker,s.game.indicator.type);
+  assert.equal(s.rules.secondJoker,jokerAfter("beijing",s.rules.joker));
+  assert.deepEqual([8,17,26,30,31,33,32].map(t=>jokerAfter("beijing",t)),[0,9,18,27,33,32,31]);
+  Object.assign(s.rules,{joker:31,secondJoker:33});
+  const p=set(s,0,[31,31,31,33,33,33,33,3,4,9,10,18,20,26]);
+  const options=publicView(s,"s0").availableActions;
+  assert.equal(options.find(o=>o.type==="discard").tileIds.length,7);
+  assert.ok(!options.some(o=>o.type==="ankan"));
+  for(const t of [p.hand[0],p.hand[3]])assert.throws(()=>act(s,0,"discard",{tileId:t.id}),/不能打/);
+  assert.equal(scoreWin(s.rules,p,s.game,p.hand.at(-1),false),null);
+  assert.equal(tjValue(pairs),null);
+});
+
+test("天津：捉五龍、槓開、混吊和混龍不重用同一張混",()=>{
+  const dragon=[0,1,2,3,5,6,7,8,9,10,11,20,20,4];
+  assert.equal(tjValue(dragon).han,14); // 無混 ×2
+  assert.equal(tjValue(dragon,31,{afterKan:true}).han,28);
+  assert.equal(tjValue(dragon,0).han,14); // 本混龍，兩混已用在龍中
+  assert.equal(tjValue([0,1,2,3,5,6,7,8,9,10,11,20,31,4]).han,7);
+  assert.equal(tjValue([0,1,2,3,4,5,6,7,8,9,10,11,31,20]).han,8);
+  const dbl=tjValue([0,1,2,3,4,5,6,7,8,20,20,31,33,4]);
+  assert.equal(dbl.han,14);
+  assert.match(dbl.yaku.join(),/雙混吊/);
+  const edge=Array(34).fill(0);
+  edge[8]=edge[30]=1;
+  assert.equal(completes(edge,3,1,true),true);
+  assert.equal(completes(edge,2,1,true),false);
+  assert.deepEqual(edge.filter(Boolean),[1,1]);
+});
+
+test("天津：碰後不可只餘混；摸到全混可直接自摸，禁止空出牌",()=>{
+  const s=fixture("tianjin");
+  Object.assign(s.rules,{joker:31,secondJoker:33});
+  const p=set(s,1,[31,33,7,7]);
+  p.melds=[meld(11),meld(15),meld(17)];
+  set(s,0,[7]);discard(s,0);
+  assert.equal(s.game.phase,"draw");
+  p.melds.push(meld(20));p.hand=tiles([31]);s.game.wall.unshift(...tiles([33]));
+  act(s,1,"draw");
+  assert.deepEqual(publicView(s,"s1").availableActions.map(a=>a.type),["tsumo"]);
+  act(s,1,"tsumo");
+  assert.deepEqual(scores(s),[-2,6,-2,-2]);
+});
+
+// Keep a real 144-tile inventory. Start with two simultaneous claimants.
+function goldDesk(){
+  const s=fixture("fuzhou");
+  const g=s.game;
+  const full=tiles([...Array.from({length:136},(_,i)=>i>>2),34,35,36,37,38,39,40,41]);
+  const take=t=>{
+    const i=full.findIndex(v=>v.type===t);
+    assert.ok(i>=0);
+    return full.splice(i,1)[0];
+  };
+  g.indicator=take(26);s.rules.joker=26;
+  s.players[0].hand=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,24].map(take);
+  s.players[1].hand=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16].map(take);
+  s.players[2].hand=[0,0,1,2,3,4,4,9,9,10,15,17,19,20,22,23].map(take);
+  s.players[3].hand=[1,2,3,5,5,6,7,8,10,11,16,18,18,20,24,25].map(take);
+  Object.assign(g,{firstCycle:true,turn:0,wall:full,lastDrawnId:s.players[0].hand.at(-1).id,current:0});
+  offerGold(s);
+  assert.deepEqual(Object.keys(g.claimOptions),["0","1"]);
+  return s;
+}
+function conservedGold(s){
+  const list=[...s.game.wall,...(s.game.indicator?[s.game.indicator]:[]),
+    ...s.players.flatMap(p=>[...p.hand,...p.discards.map(d=>d.tile),...p.flowers])];
+  assert.equal(list.length,144);
+  assert.equal(new Set(list.map(t=>t.id)).size,144);
+  assert.equal(scores(s).reduce((a,b)=>a+b),0);
+}
+
+test("福州：開金可搶，莊優先；回應暫存、實體牌、四家收付與連莊",()=>{
+  let s=goldDesk();
+  const g=s.game,out=s.players[0].hand.at(-1),gold=g.indicator;
+  assert.ok(!g.lastDiscard);
+  assert.equal(publicView(s,"s2").availableActions.length,0);
+  assert.ok(!publicView(s,"s2").game.claimOptions);
+  assert.throws(()=>act(s,0,"claim",{kind:"ron",consumeIds:[gold.id]}),/不符合/);
+  act(s,1,"claim",{kind:"ron"});
+  conservedGold(s);
+  s=JSON.parse(JSON.stringify(s));
+  assert.equal(publicView(s,"s1").availableActions.length,0);
+  act(s,0,"claim",{kind:"ron",consumeIds:[out.id]});
+  conservedGold(s);
+  const w=s.game.result.winners[0];
+  assert.equal(s.game.result.title,"搶金");
+  assert.ok(w.goldWin && w.seat===0);
+  assert.equal(w.tile.id,gold.id);
+  assert.equal(s.players[0].discards[0].tile.id,out.id);
+  assert.ok(!s.game.indicator);
+  assert.deepEqual(scores(s),[60,-20,-20,-20]);
+  assert.equal(s.game.result.dealerContinues,true);
+  act(s,0,"next-round");
+  assert.equal(s.game.honba,1);
+  assert.equal(s.game.dealer,0);
+  conservedGold(s);
+});
+
+test("福州：閒家搶金不碰莊手；全過、逾時均保留開金與莊家摸牌",()=>{
+  const s=goldDesk();
+  const dealer=s.players[0].hand.map(t=>t.id);
+  act(s,0,"pass");act(s,1,"claim",{kind:"ron"});
+  assert.deepEqual(s.players[0].hand.map(t=>t.id),dealer);
+  assert.equal(s.players[1].hand.length,17);
+  assert.deepEqual(scores(s),[-20,60,-20,-20]);
+  conservedGold(s);
+  for(const timeout of [true,false]){
+    const d=goldDesk(),g=d.game;
+    const before=g.lastDrawnId,old=publicView(d,"s0").prompt;
+    if(timeout){g.claimDeadline=1;act(d,1,"tick");}
+    else {act(d,0,"pass");act(d,1,"pass");}
+    assert.equal(g.phase,"discard");
+    assert.equal(g.indicator.type,26);
+    assert.equal(g.lastDrawnId,before);
+    assert.equal(g.current,0);
+    assert.throws(()=>act(d,0,"claim",{kind:"ron",prompt:old}),/已更新/);
+    conservedGold(d);
+  }
+});
+test("福州：三金倒無需牌型，金雀、金龍、花套、槓分及連莊逐項計入",()=>{
+  const s=fixture("fuzhou"),g=s.game;
+  s.rules.joker=26;
+  const p=set(s,0,[0,0,2,2,4,8,10,11,12,14,16,17,23,24,26,26,26]);
+  const check=()=>scoreWin(s.rules,p,g,p.hand.at(-1),true);
+  assert.equal(check().han,18);
+  assert.match(check().yaku.join(),/三金倒/);
+  p.hand=tiles([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,26,26]);
+  assert.equal(check().han,20);
+  assert.match(check().yaku.join(),/金雀/);
+  p.hand=tiles([0,1,2,3,4,5,6,7,8,9,10,11,14,14,26,26,26]);
+  assert.equal(check().han,48);
+  assert.match(check().yaku.join(),/金龍/);
+  p.hand=tiles([0,1,2,3,4,5,6,7,8,14,14]);
+  p.melds=[meld(11,"kan"),meld(19,"kan",false)];
+  p.flowers=tiles([27,27,27,27,28,28,34,35,36,37,38,39,40,41]);
+  g.honba=2;
+  assert.equal(check().han,(3+14+6+3+4)*2);
+  assert.match(check().breakdown.join(),/成套 6/);
+});
+
+test("昆明：軟爛、七星、么牌、龍七與天胡只取最高番",()=>{
+  const a=[0,3,7,9,12,17,18,22,26,27,28,29,30,31];
+  assert.equal(score("kunming",a).han,1);
+  assert.equal(score("kunming",[0,3,7,9,12,17,26,27,28,29,30,31,32,33]).han,2);
+  assert.equal(score("kunming",[0,0,8,9,17,18,26,27,27,28,29,30,31,32]).han,1);
+  assert.equal(score("kunming",[0,1,...a.slice(2)]),null);
+  assert.equal(score("kunming",[0,0,8,9,17,18,26,27,27,28,29],{melds:[meld(32)]}),null);
+  assert.equal(score("kunming",sample).han,0);
+  assert.equal(score("kunming",sample,{game:{wall:[]}}).han,4);
+  assert.equal(score("kunming",sample,{tsumo:false,game:{wall:[]}}).han,0);
+  const dbl=[0,0,0,0,1,1,1,1,4,4,6,6,8,8];
+  assert.equal(score("kunming",dbl,{game:{afterKan:true}}).han,8);
+  assert.equal(score("kunming",dbl,{game:{dealer:1,firstCycle:true,turn:0}}).han,12);
+  assert.equal(score("kunming",dbl,{game:{dealer:1,firstCycle:true,turn:4}}).han,8);
+});
+test("昆明：點炮雙份，兩胡家不互付，多響砲家接莊，單響胡家接莊",()=>{
+  for(const multi of [true,false]){
+    const s=fixture("kunming");
+    set(s,1,sample.slice(0,-1));
+    if(multi)set(s,2,[0,0,3,3,6,6,10,10,14,14,20,20,25]);
+    set(s,3,[25]);discard(s,3);
+    if(multi)act(s,2,"claim",{kind:"ron"});
+    act(s,1,"claim",{kind:"ron"});
+    assert.deepEqual(scores(s),multi?[-3,3,6,-6]:[-1,4,-1,-2]);
+    assert.match(s.game.wins[0].receipt,/按 1 付/);
+    if(multi)assert.deepEqual(s.game.wins[1].payments,[2,0,0,4]);
+    act(s,0,"next-round");
+    assert.equal(s.game.dealer,multi?3:1);
+  }
+});
+test("昆明：過 0 番須加番，吃碰重置；槓後放炮只退最後一槓，流局保留",()=>{
+  const s=fixture("kunming");
+  const p=set(s,1,sample.slice(0,-1));
+  set(s,3,[25]);discard(s,3);
+  act(s,1,"pass");
+  assert.equal(p.passedValue,0);
+  assert.equal(scoreWin(s.rules,p,s.game,tiles([25])[0],false),null);
+  p.hand=tiles(pairs.slice(0,-1));
+  assert.equal(scoreWin(s.rules,p,s.game,tiles([25])[0],false).han,2);
+  s.game.wall.unshift(...tiles([3]));
+  act(s,0,"draw");discard(s,0);
+  const pon=publicView(s,"s1").availableActions.find(a=>a.kind==="pon");
+  act(s,1,"claim",{kind:"pon",consumeIds:pon.consumeIds});
+  assert.equal(p.passedValue,undefined);
+  const k=fixture("kunming");
+  localKong(k,k.players[0],"open",3);localKong(k,k.players[0],"closed");
+  assert.deepEqual(scores(k),[9,-3,-3,-3]);
+  k.game.afterKan=true;
+  set(k,1,sample.slice(0,-1));set(k,0,[25]);discard(k,0);
+  act(k,1,"claim",{kind:"ron"});
+  assert.deepEqual(scores(k),[1,3,-2,-2]);
+  assert.deepEqual(k.game.kongLedger.map(e=>!!e.refunded),[false,true]);
+  const d=fixture("kunming");
+  localKong(d,d.players[1],"closed");localDraw(d);
+  assert.deepEqual(scores(d),[-2,6,-2,-2]);
+});
+
+const noGate=[0,1,2,9,10,11,18,19,20,3,3];
+test("海南：番只開放接炮，正花隨座次、令風依局數，不重複倍增",()=>{
+  const value=(t,flowers=[],game={})=>score("hainan",noGate,{tsumo:false,melds:[meld(t)],flowers,game});
+  assert.equal(value(12),null);
+  assert.equal(value(12,[34,38]),null);
+  assert.equal(value(12,[35]).han,1);
+  assert.equal(value(12,[39]).han,1);
+  assert.equal(value(12,[39],{dealer:1}),null);
+  assert.equal(value(27,[],{round:0}).han,1);
+  assert.equal(value(27,[],{round:4}),null);
+  assert.equal(value(28,[],{round:4}).han,1);
+  assert.equal(value(29,[],{round:8}).han,1);
+  assert.equal(value(31,[35,39]).han,1);
+  assert.equal(score("hainan",noGate,{melds:[meld(12)]}).han,2);
+  assert.equal(score("hainan",[...noGate.slice(0,9),4,4],{melds:[meld(12)],tsumo:false}).han,1);
+  assert.equal(score("hainan",pairs,{game:{afterKan:true}}).han,3);
+  assert.equal(score("hainan",[0,8,9,17,18,26,27,28,29,30,31,32,33,33]).han,13);
+});
+test("海南：無番搶補槓時單家包付，有番按點炮付，搶走第四張仍保留碰",()=>{
+  for(const gate of [false,true]){
+    const s=fixture("hainan",Array(18).fill(16));
+    const p=set(s,1,[0,1,2,9,10,11,18,19,6,6]);
+    p.melds=[meld(14)];p.flowers=gate?tiles([35]):[];
+    const q=set(s,0,[20]);q.melds=[meld(20)];
+    act(s,0,"added",{tileType:20});
+    act(s,1,"claim",{kind:"ron"});
+    assert.deepEqual(scores(s),gate?[-2,4,-1,-1]:[-3,3,0,0]);
+    assert.equal(q.melds[0].kind,"pon");
+    assert.equal(q.discards[0].tile.type,20);
+    assert.equal(q.hand.length,0);
+  }
+});
+test("海南：同家三道雙向包牌，兩道不包，流局不跳令",()=>{
+  for(const side of [0,1,2]){
+    const s=fixture("hainan",Array(18).fill(16));
+    if(side===1){
+      const p=set(s,1,[18,19,4,4]);
+      p.melds=[meld(7,"pon",true,0),meld(9,"pon",true,0),meld(14,"pon",true,0)];
+    }else set(s,1,[0,1,2,9,10,11,18,19,4,4,7,7,7]);
+    const q=set(s,0,[20]);
+    if(side!==1)q.melds=[meld(15,"pon",true,1),meld(21,"pon",true,1),meld(13,"pon",true,side===2?2:1)];
+    discard(s,0);act(s,1,"claim",{kind:"ron"});
+    assert.deepEqual(scores(s),side===2?[-2,4,-1,-1]:[-3,3,0,0]);
+  }
+  const s=fixture("hainan",Array(15).fill(16));
+  s.game.round=15;set(s,3,[5]);discard(s,3);
+  assert.equal(s.status,"round-end");
+  act(s,0,"next-round");
+  assert.equal(s.game.round,15);assert.equal(s.game.honba,1);
 });

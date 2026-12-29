@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RoomView } from "../lib/game";
 import type { Tile, ResultWinner } from "../lib/riichi";
-import { editions, suits, tileText, units, winds } from "../lib/variants";
+import { editions, isWild, repeats, suits, tileText, units, winds } from "../lib/variants";
 import { Brand, RulesSummary, Notice } from "./hall";
 import { MeldView, TileFace, tileName } from "./tiles";
 import { cardPaths, passes } from "../lib/american";
@@ -108,7 +108,7 @@ function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
   const r=room.rules;
   const unit=r.manual?"四家確認":r.id==="riichi" && !w.fu?"役滿":r.id==="changsha" && !w.han?"小胡":
     w.han+units(r)+(w.fu>0?" "+w.fu+"符":"");
-  const source=w.from===undefined?"自摸":room.players[w.from].name+(w.flowerWin?" 付花":" 放銃");
+  const source=w.goldWin?"搶金":w.from===undefined?"自摸":room.players[w.from].name+(w.flowerWin?" 付花":" 放銃");
   const paidStick=r.id==="riichi" && room.players[w.seat].riichi &&
     room.game!.result?.deltas?.[w.seat]===w.points-1000;
   return <article>
@@ -131,7 +131,7 @@ function ScoreDetail({room,w}:{room:RoomView;w:ResultWinner}) {
       </span>:null)}
       {!!w.sticks && <span><span>立直供託</span><b>{w.sticks.toLocaleString("zh-TW")}</b></span>}
     </div>}
-    {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} compact/>)}</div>}
+    {w.hand && <div className="tiles-line">{w.hand.map(t=><TileFace tile={t} key={t.id} wildcard={isWild(r,t.type)} compact/>)}</div>}
     {!w.flowerWin && <Exposed p={room.players[w.seat]}/>}
   </article>;
 }
@@ -227,9 +227,13 @@ export function Board(props:Props) {
   const direction=passes[g.charleston??0];
   const picked=hand.filter(t=>selection.includes(t.id));
   const selected=picked[0];
+  const swapGold=g.grabGold && me.seat===g.dealer && pending.length>0;
+  const goldOffer=(t?:Tile)=>t && pending.find(c=>c.consumeIds?.includes(t.id));
+  const swap=swapGold?goldOffer(selected):undefined;
   const hasMissing=me.missingSuit!==undefined && hand.some(t=>Math.floor(t.type/9)===me.missingSuit);
   const isDealerTurn=g.current===me.seat && !setup && g.phase!=="claim";
   const playable=(t:Tile)=>{
+    if(swapGold)return !!goldOffer(t);
     if (exchange && american) return r.joker!==t.type && (selection.includes(t.id) || selection.length<3);
     if (exchange) return !selected || selection.includes(t.id) ||
       (selection.length<3 && Math.floor(selected.type/9)===Math.floor(t.type/9));
@@ -242,8 +246,10 @@ export function Board(props:Props) {
   const rotate=(n:number)=>room.players[(me.seat+n)%4];
   const inPlay=g.phase==="draw" || g.phase==="discard";
   const open=(p:"rules"|"rivers")=>{setPanel(p);dialog.current?.showModal();};
-  const round=r.id==="riichi" || r.id==="mcr" ? winds[Math.floor(g.round/4)]+(g.round%4+1)+"局" : "第 "+(g.round+1)+" 局";
+  const round=r.id==="hainan"?winds[Math.floor(g.round/4)]+"令 "+(g.round%4+1)+"局":
+    r.id==="riichi" || r.id==="mcr" ? winds[Math.floor(g.round/4)]+(g.round%4+1)+"局" : "第 "+(g.round+1)+" 局";
   const message=exchange ? american?direction+"傳三張":"請選同門三張" : missing ? "選一門定缺" : setup ? "已鎖定，等待其他人" :
+    swapGold?"選一張牌換金，或按過":g.grabGold && pending.length?"要搶金嗎？":
     pending.length || (declare && g.phase==="claim") ? "要這張牌嗎？" : g.phase==="claim" ? "等待其他人回應" :
     r.id==="battle" && me.wins ? "已胡，觀戰中" : isDealerTurn ?
       g.phase==="draw"?"輪到你摸牌":hasMissing?"先打缺門的牌":me.missed?"本局停胡，只可摸切":me.wins||me.riichi||me.knocked?"只可摸切或胡牌":knock?"可敲聽，請選牌":"請選一張牌" :
@@ -267,9 +273,11 @@ export function Board(props:Props) {
             <div className="dora-row"><small>寶牌指示</small>{g.doraIndicators.map(t=><TileFace tile={t} key={t.id} compact/>)}</div></>}
           {r.id==="zhuanzhuan" && <small>另留六鳥</small>}
           {["hefei","chifeng","pingdu"].includes(r.id) && <small>末四張自動分張</small>}
-          {r.id==="taiwan" && <small>連莊 {g.honba} 次</small>}
-          {g.indicator && <div className="dora-row"><small>翻牌</small><TileFace tile={g.indicator} compact/>
-            <small>百搭</small><TileFace tile={{id:-1,type:r.joker}} compact/></div>}
+          {repeats(r) && <small>連莊 {g.honba} 次</small>}
+          {g.indicator && <div className="dora-row"><small>{r.id==="fuzhou"?"開金":r.id==="tianjin"?"雙混":"翻牌"}</small>
+            <TileFace tile={g.indicator} compact/>
+            {r.secondJoker!==undefined?<TileFace tile={{id:-1,type:r.secondJoker}} compact/>:
+              r.id!=="fuzhou" && <><small>百搭</small><TileFace tile={{id:-1,type:r.joker}} compact/></>}</div>}
           {g.lastDiscard && <div className="last-tile">
             <span>{room.players[g.lastDiscard.from].wind}家<br/>{tileName(g.lastDiscard.tile)}</span>
             <TileFace tile={g.lastDiscard.tile}/>
@@ -306,7 +314,7 @@ export function Board(props:Props) {
               aria-label={"第"+(i+1)+"張，"+tileName(t)+(t.id===newDraw?"，剛摸到":recent.includes(t.id)?"，剛換入":"")}
               disabled={busy || !playable(t)} aria-pressed={chosen}
               onClick={()=>select(chosen ? selection.filter(id=>id!==t.id) : exchange ? [...selection,t.id] : [t.id])}>
-              <TileFace tile={t} selected={chosen} wildcard={r.joker===t.type}/>
+              <TileFace tile={t} selected={chosen} wildcard={isWild(r,t.type)}/>
             </button>;
           })}
         </div>
@@ -318,7 +326,9 @@ export function Board(props:Props) {
               onClick={()=>play({type:"redeem",tileId:c.tileId,jokerId:c.jokerId})}>{c.label}</button>)}
           {missing && suits.map((suit,i)=><button className="action-button" key={suit} disabled={busy}
             onClick={()=>play({type:"missing",suit:i})}>缺{ suit }（{hand.filter(t=>Math.floor(t.type/9)===i).length}）</button>)}
-          {pending.map((c,i)=><button className={c.kind==="ron"?"gold-button":"action-button"} key={i}
+          {swapGold?<button className="gold-button" disabled={busy || !swap}
+            onClick={()=>swap && play({type:"claim",kind:swap.kind,consumeIds:swap.consumeIds})}>{swap?.label??"搶金"}</button>:
+          pending.map((c,i)=><button className={c.kind==="ron"?"gold-button":"action-button"} key={i}
             disabled={busy} onClick={()=>play({type:"claim",kind:c.kind,consumeIds:c.consumeIds})}>{c.label}</button>)}
           {(!!pending.length || actions.some(c=>c.type==="pass")) && <button className="quiet-button" disabled={busy} onClick={()=>play({type:"pass"})}>過</button>}
           {declare && <button className="gold-button" disabled={busy}

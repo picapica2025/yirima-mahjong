@@ -1,12 +1,14 @@
 import { editions, type RuleId } from "./variants.ts";
 
 export const regions:Record<string,RuleId[]>={
-  "華東":["hefei","suzhou","nanjing","pingdu","wuhu","shanghai","hangzhou"],
-  "北方":["shaanxi","chifeng","zhengzhou","beijing","shenyang"],
-  "中西部":["guiyang","zhuanzhuan","changsha","river","wuhan","red"],
-  "華南南洋":["liuzhou","shenzhen","guangdong","singapore"],
+  "華東":["hefei","suzhou","nanjing","pingdu","wuhu","shanghai","hangzhou","fuzhou"],
+  "北方":["shaanxi","chifeng","zhengzhou","beijing","shenyang","tianjin"],
+  "中西部":["guiyang","zhuanzhuan","changsha","river","wuhan","red","kunming"],
+  "華南南洋":["liuzhou","shenzhen","guangdong","singapore","hainan"],
 };
 const aliases:Partial<Record<RuleId,string>>={
+  fuzhou:"福建 金雀 三金倒 抢金 搶金",tianjin:"天津双混 天津混儿 混兒 捉五 捉伍 捉五魁 本混龙",
+  kunming:"雲南 云南 昆明软烂 七星烂 七星爛 么牌",hainan:"海口 海南有番 海南 令風 正花",
   hefei:"安徽 合肥斩幺九 八枝",wuhu:"安徽 芜湖八支 红中",pingdu:"山东 山東 青岛平度 平度八张",
   suzhou:"江苏 江蘇 苏州花麻将",nanjing:"江苏 江蘇 砸二跑二十",hangzhou:"浙江 杭州财神 白板",
   shaanxi:"陕西硬将 二五八 西安",chifeng:"内蒙古 內蒙古 赤峰飘胡",
