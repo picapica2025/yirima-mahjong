@@ -34,8 +34,15 @@ test("old, corrupted or unrelated preferences cannot choose arbitrary assets",()
     assert.deepEqual(readLook(raw),defaults);
   }
   for(const table of ["jade","indigo","plum"])for(const back of ["lotus","star","knot"]){
-    const look={table,back,large:true,motion:false};
+    const look={table,back,depth:"classic",large:true,motion:false};
     assert.deepEqual(readLook(JSON.stringify({...look,other:"discarded"})),look);
+  }
+});
+
+test("legacy tables retain their back and motion while depth falls back safely",()=>{
+  for(const depth of ["slim","classic","deep",null,"constructor",{},false,undefined]){
+    const old={table:"plum",back:"star",motion:false,large:true,depth};
+    assert.deepEqual(readLook(JSON.stringify(old)),{...old,depth:typeof depth==="string" && depth!=="constructor"?depth:"classic"});
   }
 });
 

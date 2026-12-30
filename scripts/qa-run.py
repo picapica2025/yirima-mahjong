@@ -46,6 +46,8 @@ def run(kind):
     if ROOT.drive.lower() != "c:" or ROOT != Path.cwd().resolve():
         raise SystemExit("Use the project checkout on C:")
     scripts = {
+        "calls": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/call-events.test.mjs"],
+        "photos": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/photo-process.test.mjs","tests/photo-skins.test.mjs"],
         "appearance": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/appearance.test.mjs"],
         "sprites": ["node","--test","--test-isolation=none","--test-concurrency=1","tests/sprites.test.mjs"],
         "detail": ["node","--test","--test-isolation=none","--test-concurrency=1","--test-name-pattern=magnified artwork|printed pips","tests/sprites.test.mjs"],

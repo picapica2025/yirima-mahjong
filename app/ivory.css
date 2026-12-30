@@ -1,0 +1,186 @@
+/* Ivory and lacquer. The bevel and the vertical skirt live outside the face
+   artwork, so neither a photo nor a change of depth can change a tile's ID. */
+.tile-face {
+  --drop:.174em;
+  --shadow:0 calc(var(--drop) + .044em) .076em #07100f92,.034em calc(var(--drop) + .12em) .15em #080f104d;
+  border-radius:.117em;
+  background:linear-gradient(132deg,#fffffd 3%,#fffef6 38%,#fff9e8 68%,#f1e5c8);
+  box-shadow:var(--shadow);
+  text-shadow:0 1px .02em #fff;
+  transform-origin:50% 90%
+}
+.tile-face::before,.tile-face .tile-shell,.tile-face .tile-shell::before,.tile-face .tile-shell::after,
+.tile-back::after,.tile-back .lacquer {
+  content:"";position:absolute;pointer-events:none;border-radius:inherit
+}
+.tile-face::before {
+  z-index:-4;inset:calc(1.39em - .13em) 0 calc(-1 * var(--drop));
+  border-radius:0 0 .115em .115em;
+  background:
+    linear-gradient(90deg,#3c2b185e,transparent 4%,#fff9 9%,#fff1 15%,transparent 32% 80%,#17180813 90%,#1c130855),
+    linear-gradient(to bottom,#d2b887 0%,#e4d1ad 44%,#dac49b 59%,#bea678 64%,#897047 67%,var(--tile-edge,#116350) 69% 92%,#0f1c1cd1)
+}
+.tile-face .tile-shell {
+  z-index:-3;inset:0;
+  background:inherit;
+  box-shadow:inset .02em .018em .016em #fff,inset -.018em -.048em .016em #d3bf97,inset -.038em -.069em .044em #e7d4aa
+}
+.tile-face .tile-shell::before {
+  inset:.017em .022em .052em;
+  background:var(--skin-face,none) center / cover;
+  opacity:var(--ink-face,0)
+}
+.tile-face .tile-shell::after {
+  inset:.02em .026em .053em;
+  box-shadow:inset .018em .014em .016em #fff,inset -.02em -.018em .02em #85693736;
+  background:linear-gradient(120deg,#ffffff66,transparent 33% 58%,#ffe8b70d 85%,#fffbf24a)
+}
+/* The SVG sheet has a 96:128 cell. Keep that ratio on fractional CSS pixel
+   widths too: otherwise the SVG letterbox accumulates across seven rows. */
+.tile-face .engraving {
+  inset:.025em .02em auto;height:auto;aspect-ratio:3/4;
+  filter:drop-shadow(0 .014em 0 #fff) drop-shadow(0 -.009em 0 #6453334d)
+}
+.tile-man .engraving {transform:translateY(.014em) scale(.93)}
+.tile-face.tile-compact,.edition .tile-face,.sample .tile-face,.face-album button .tile-face {
+  --drop:.089em;--shadow:.02em .13em .082em #081f1c77
+}
+.tile-compact .engraving {filter:none}
+.tile-compact .tile-shell::before {opacity:calc(var(--ink-face,0) * .52)}
+.tile-face .red-mark {box-shadow:0 0 0 .025em #fff4d5}
+.tile-back {
+  background:linear-gradient(140deg,currentColor,#121e20);
+  box-shadow:0 .03em #b8a17a,0 .096em #f4e9c9,0 .133em #c7af84,.03em .2em .12em #130f0e77;
+  isolation:isolate
+}
+html[data-tiles=ready] .tile-back::before {
+  inset:50% auto auto 50%;width:111.1111%;aspect-ratio:3/4;
+  transform:translate(-50%,-50%);
+  clip-path:inset(3.1% 5% round .11em)
+}
+.tile-back .lacquer {
+  inset:.035em;opacity:var(--ink-back,0);
+  background:var(--skin-back,none) center / cover;
+  box-shadow:0 0 0 .027em #fff1ba
+}
+.tile-back::after {
+  inset:0;box-shadow:inset .021em .02em .012em #fff9,inset -.027em -.027em .025em #18100d8a;
+  background:linear-gradient(128deg,#fff4,transparent 26%,#fff1 47%,transparent 49%,#0c10251c)
+}
+.felt .pool .closed-rack .tile-back {
+  box-shadow:0 .07em #c8af80,0 .145em #f4e5b9,0 .183em #a5865e,0 .23em .16em #091a19ad
+}
+.finish-grid [data-back] {--skin-back:none;--ink-back:0}
+.tile-inspector .tile-shell::before {opacity:var(--ink-face,0)}
+.hand-row .tile-face {
+  --drop:.183em;
+  transition:transform .16s cubic-bezier(.25,.82,.24,1),box-shadow .18s;
+  transform:perspective(570px) rotateX(5deg);
+}
+[data-depth=slim] :is(.hand-row,.stage-set,.photo-set,.call-piece) .tile-face {
+  --drop:.075em;--shadow:0 .11em .065em #180e0a66
+}
+[data-depth=deep] :is(.hand-row,.stage-set,.photo-set,.call-piece) .tile-face {
+  --drop:.242em;
+}
+[data-depth=deep] .hand-dock .hand-row {row-gap:clamp(22px,4.3vw,27px);padding-bottom:23px}
+[data-depth=deep] .hand-dock .tile-button.drawn::before {bottom:-16px}
+[data-depth=deep] .hand-row .tile-face:not(.is-selected) {
+  transform:perspective(500px) rotateX(9deg)
+}
+.hand-row .tile-face.is-selected {
+  transform:perspective(520px) translateY(-.255em) rotateX(-5deg);
+  outline-color:#ffd47f;outline-offset:.025em;
+  box-shadow:0 .245em .192em #110b05a3,0 0 .19em .08em #ffd56a80
+}
+.hand-row .tile-face.is-selected .tile-shell {
+  background:linear-gradient(135deg,#fffdf3,#ffe6a0);
+  box-shadow:inset .027em .015em .03em #fff,inset -.03em -.038em .02em #e4b258
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-motion=on] .hand-row .tile-button:enabled:hover .tile-face:not(.is-selected) {
+    transform:perspective(500px) translateY(-.108em) rotateX(-3deg)
+  }
+}
+.hand-dock .tile-button.drawn::before {bottom:-13px;height:3px;background:linear-gradient(90deg,transparent,#fee399 18% 82%,transparent)}
+.game-shell .felt,.style-stage {
+  background:radial-gradient(ellipse at 46% 33%,var(--pool-light),var(--pool-mid) 56%,var(--pool-dark) 100%) padding-box,
+    repeating-linear-gradient(117deg,#fdd29912 0 2px,#1e080817 3px 5px,transparent 6px 10px) border-box,
+    linear-gradient(118deg,#ae7141,#593020 11%,#a46039 30%,#492818 52%,#8c4c2c 74%,#391a11 90%,#ab682e) border-box
+}
+.table-finish {
+  box-shadow:inset 0 0 0 1px #f6ce8359,inset 0 4px 8px #08131596,inset 0 0 50px #07150f70
+}
+.table-finish .custom-felt {
+  display:block;position:absolute;inset:0;z-index:-1;opacity:var(--ink-cloth,0);
+  background:linear-gradient(0deg,#051a21a6,#071b2338 46%,#071f2594),var(--skin-cloth,none) center / cover;
+  box-shadow:inset 0 0 34px #021314d9
+}
+.table-finish::before {opacity:.115}
+.table-finish::after {opacity:calc(.082 * var(--inlay,1))}
+.table-finish i {opacity:calc(.54 * var(--inlay,1))}
+.hand-dock .hand-row::before {
+  content:"";position:absolute;inset:5px 0 2px;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 80%,#bf8c5442 0%,transparent 71%);
+  border-bottom:1px solid #cc98614a;
+  mask-image:linear-gradient(to right,transparent,#000 12% 88%,transparent)
+}
+@media(forced-colors:active){
+  .tile-face::before,.tile-face .tile-shell,.tile-back .lacquer,.table-finish .custom-felt {display:none}
+}
+@media(max-width:660px){
+  .felt .table-finish i {opacity:calc(.34 * var(--inlay,1))}
+  .hand-dock .hand-row {padding-bottom:20px}
+  .hand-row .tile-face {--drop:.162em}
+  .hand-dock .tile-button.drawn::before {bottom:-12px}
+}
+/* Only one enlarged tile has physical depth. Twenty-one rounded cross
+   sections form the corners; solid rails close gaps at a grazing angle. */
+.tile-inspector .tile-study {padding:20px 0 24px;margin:12px 0;perspective:780px}
+.turntable {
+  --side:clamp(58px,15dvh,118px);font-size:var(--side);
+  position:relative;display:grid;place-items:center;width:1.5em;height:1.57em;
+  transform-style:preserve-3d
+}
+.turntable::after {
+  content:"";position:absolute;inset:auto .08em -.08em;height:.175em;border-radius:50%;
+  background:radial-gradient(ellipse,#051110a8,transparent 70%);
+  transform:translateZ(-.35em)
+}
+.tile-model {
+  width:1em;height:1.39em;position:relative;transform-style:preserve-3d;
+  transform:rotateX(8deg) rotateY(-8deg) rotateZ(4deg)
+}
+[data-motion=on] .tile-model {transition:transform .58s cubic-bezier(.25,.78,.21,1)}
+.turntable[data-view="48"] .tile-model {transform:rotateX(19deg) rotateY(-48deg) rotateZ(6deg)}
+.turntable[data-view="180"] .tile-model {transform:rotateX(9deg) rotateY(-188deg) rotateZ(-4deg)}
+.tile-model>i,.tile-model>.tile-back,.tile-inspector .style-stage .tile-model>.tile-face {
+  --size:var(--side);position:absolute;inset:0;box-shadow:none;
+  border-radius:.115em;backface-visibility:hidden;transform-origin:50% 50%
+}
+.tile-inspector .style-stage .tile-model>.tile-face {
+  transform:translateZ(.17em);box-shadow:inset 0 0 0 .012em #fffaec
+}
+.tile-model>.tile-face::before {display:none}
+.tile-model>.tile-back {transform:rotateY(180deg) translateZ(.17em)}
+.tile-model>i {
+  backface-visibility:visible;
+  transform:translateZ(calc(.163em - var(--slice) * .0163em));
+  background:linear-gradient(142deg,#fff3cc,#eee1c0 31%,#e2d2ae 84%,#b99e78);
+  box-shadow:inset .023em .014em .04em #fff9,inset -.02em -.018em .044em #422e142f
+}
+.tile-model>i:nth-of-type(n+15) {
+  background:linear-gradient(140deg,#ffffff44,transparent 43%,#06120f5e),var(--tile-edge)
+}
+.tile-model::before,.tile-model::after {
+  content:"";position:absolute;top:.10em;bottom:.10em;width:.333em;
+  background:linear-gradient(to bottom,#fff2,transparent 15% 86%,#261f1733),
+    linear-gradient(to right,#f5ebd4,#ded1b4 57%,#b99e78 66%,var(--tile-edge) 67% 98%,#211810)
+}
+.tile-model::before {left:-.165em;transform:rotateY(-90deg) scaleX(-1)}
+.tile-model::after {right:-.165em;transform:rotateY(90deg)}
+.tile-study+.photo-tabs {margin-bottom:8px}
+@media(max-height:610px){
+  .tile-inspector .tile-study {padding:9px 0 12px;margin-block:6px}
+  .tile-inspector .dialog-heading {padding:8px 0;margin:0}
+}

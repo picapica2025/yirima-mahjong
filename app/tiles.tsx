@@ -4,10 +4,13 @@ import { honors, tileText } from "../lib/variants";
 import type { CSSProperties } from "react";
 
 const ideograms = "一二三四五六七八九";
+export function TableFinish(){
+  return <div aria-hidden="true" className="table-finish"><span className="custom-felt"/><i/><i/><i/><i/></div>;
+}
 export const tileName = (t:Tile) => (t.red ? "赤" : "") + (({45:"蜈蚣",46:"百搭",48:"財神",49:"聚寶盆"} as Record<number,string>)[t.type] ?? tileText(t.type));
 
 export function TileBack() {
-  return <span className="tile-back" aria-hidden="true"/>;
+  return <span className="tile-back" aria-hidden="true"><span className="lacquer"/></span>;
 }
 
 export function TileFace({tile, selected, compact, wildcard}:{
@@ -23,6 +26,7 @@ export function TileFace({tile, selected, compact, wildcard}:{
       tile.red&&"is-red",compact&&"tile-compact",wildcard&&"is-wild"].filter(Boolean).join(" ")}
     role="img" aria-label={label} title={label}
     style={{"--atlas-x":(index%8)*100/7+"%","--atlas-y":Math.floor(index/8)*100/6+"%"} as CSSProperties}>
+    <span className="tile-shell" aria-hidden="true"/>
     <span className="engraving" aria-hidden="true"/>
     <span className="face-legend" aria-hidden="true"><b>{mark}</b>{foot!=="" && <strong>{foot}</strong>}</span>
     {tile.red && <i className="red-mark" aria-hidden="true"/>}

@@ -8,6 +8,8 @@ import { wildRole, riverMatches } from "./appearance";
 import { Brand, RulesSummary, Notice } from "./hall";
 import { MeldView, TileBack, TileFace, tileName } from "./tiles";
 import { StylePicker, TableFinish, appearance, useLook } from "./parlor";
+import { CallNotice, useCalls } from "./call-scene";
+import type { CallEvent } from "./call-events";
 import { cardPaths, passes } from "../lib/american";
 
 type Seat = RoomView["players"][number];
@@ -166,15 +168,27 @@ function Ledger({room}:{room:RoomView}){
   </details>;
 }
 
-function Result({room,send,busy,error,connection}:Props) {
+function Result({room,send,busy,error,connection,event}:Props & {event?:CallEvent}) {
   const g=room.game!, result=g.result!;
+  const wins=result.winners.filter(w=>!w.nagashi);
   const end=room.status==="game-end", host=room.viewerSeat===room.hostSeat;
   const card=useRef<HTMLElement>(null);
   useEffect(()=>{ card.current?.focus({preventScroll:true}); },[end]);
   return <div className="veil"><section ref={card} tabIndex={-1} className="score-card" role="dialog" aria-modal="true" aria-label="結算">
-    <div className="score-title"><span className="brand-seal">{result.kind==="draw"?"流":"和"}{result.kind!=="draw" && <span aria-hidden="true" className="table-fx fx-bloom"/>}</span>
+    <div className="score-title"><span className="brand-seal">{result.kind==="draw"?"流":"和"}</span>
       <div><p>{room.rules.manual?"自由桌":editions[room.rules.id].label} / 第 {g.round+1} 局</p>
       <h2>{end?"全場結束":result.title}</h2></div></div>
+    {wins.length>0 && <div className="style-stage winning-stage">
+      <TableFinish/>
+      <div className="winning-tiles" aria-label="本局胡牌">
+        {wins.slice(-3).map((w,i)=><div key={i}>
+          <b>{room.players[w.seat].wind}家</b>
+          {w.tile && <TileFace tile={w.tile} wildcard={wildRole(room.rules,w.tile.type)}/>}
+        </div>)}
+        {wins.length>3 && <small>共 {wins.length} 次</small>}
+      </div>
+      {event?.kind==="win" && <CallNotice event={event} room={room}/>}
+    </div>}
     <p>{result.message}</p>
     {!end && result.dealerContinues && <p>莊家繼續坐莊</p>}
     <div className="ranking">
@@ -215,6 +229,7 @@ function Result({room,send,busy,error,connection}:Props) {
 export function Board(props:Props) {
   const style=useLook();
   const {room,send,busy,error,connection,copy,copied}=props;
+  const event=useCalls(room,connection);
   const g=room.game!, r=room.rules, actions=room.availableActions, me=room.players[room.viewerSeat!];
   const [selection,select]=useState<number[]>([]);
   const [panel,setPanel]=useState<"rules"|"rivers">("rules");
@@ -287,7 +302,7 @@ export function Board(props:Props) {
     r.id==="battle" && me.wins ? "已胡，觀戰中" : isDealerTurn ?
       g.phase==="draw"?"輪到你摸牌":hasMissing?"先打缺門的牌":me.missed?"本局停胡，只可摸切":me.wins||me.riichi||me.knocked?"只可摸切或胡牌":knock?"可敲聽，請選牌":"請選一張牌" :
       "等待 "+room.players[g.current].name;
-  return <main className="game-shell" {...appearance(style.look)}>
+  return <main className="game-shell" {...appearance(style.look)} style={style.surfaces}>
     <header className="mast game-nav" inert={!!g.proposal || !!g.result}><Brand/><div className="nav-actions">
       <StylePicker {...style} locked={!!g.proposal || !!g.result || responding}/>
       <button className="text-button" onClick={()=>open("rules")}>{r.manual?"自由桌":r.id==="custom"?"自訂":editions[r.id].label}房規</button>
@@ -296,6 +311,7 @@ export function Board(props:Props) {
     <div className="table-wrap" inert={!!g.proposal || !!g.result}>
       <section className="felt" aria-label="四人麻將桌">
         <TableFinish/>
+        {event && !g.result && !g.proposal && <CallNotice event={event} room={room}/>}
         {["south","east","north","west"].map((side,offset)=>
           <Pool p={rotate(offset)} key={side} side={side} current={inPlay && g.current===rotate(offset).seat}
             highlight={g.lastDiscard?.tile.id} match={match}/>
@@ -405,6 +421,6 @@ export function Board(props:Props) {
           {w.from===undefined?"自摸":"胡 "+room.players[w.from].name} {w.tile && tileName(w.tile)}　+{w.points}</p>)}</>}
     </dialog>
     {g.proposal && <Adjudication {...props}/>}
-    {g.result && <Result {...props}/>}
+    {g.result && <Result {...props} event={event}/>}
   </main>;
 }

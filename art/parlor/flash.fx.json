@@ -1,0 +1,64 @@
+{
+  "schema": "codeart2d.fx.v1",
+  "canvas": [108,108],
+  "origin": [54,54],
+  "palette": {
+    "ivory": "#fffbe4",
+    "lemon": "#ffdf82",
+    "gold": "#edaa40",
+    "honey": "#bd662b",
+    "foam": "#e5fff6",
+    "mint": "#9af9cb",
+    "jade": "#3dcaa1",
+    "pine": "#177e76",
+    "frost": "#dffbff",
+    "ice": "#95e2ff",
+    "blue": "#508bff",
+    "indigo": "#5160c2",
+    "peach": "#ffac81",
+    "vermillion": "#f94d37",
+    "ruby": "#af152e"
+  },
+  "routes": ["vector"],
+  "effects": [
+    {
+      "id": "riichi",
+      "durationMs": 750,
+      "impactMs": 200,
+      "frameMs": 50,
+      "seed": 5682,
+      "primitives": [
+        {"type": "slash", "colors": ["ivory","peach","vermillion","ruby"], "center": [54,55], "radius": 45, "from": 175, "to": 360, "width": 7, "squash": 0.43, "trail": 0.79, "fadeMs": 310},
+        {"type": "slash", "colors": ["ivory","lemon","gold","honey"], "center": [54,55], "radius": 40, "from": 182, "to": 360, "width": 2.9, "squash": 0.38, "trail": 0.79, "fadeMs": 270, "startMs": 50},
+        {"type": "sparks", "colors": ["ivory","peach","vermillion","ruby"], "origin": [16,52], "count": 11, "angle": 0, "spread": 56, "speed": 91, "lifeMs": 386, "length": 10, "width": 2.55, "gravity": 9, "atMs": 12},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [91,51], "radius": 6, "rays": 5, "rayLength": 13, "rotation": 14, "lifeMs": 182},
+        {"type": "ring", "colors": ["ivory","peach","vermillion","ruby"], "origin": [54,54], "radius": [10,47], "width": [4,0.9], "squash": 0.69, "lifeMs": 362},
+        {"type": "sparks", "colors": ["ivory","lemon","gold","honey"], "origin": [84,52], "count": 9, "angle": -89, "spread": 63, "speed": 83, "lifeMs": 457, "length": 7, "width": 1.85, "gravity": 29},
+        {"type": "sparks", "colors": ["ivory","peach","vermillion","ruby"], "origin": [21,52], "count": 12, "angle": -86, "spread": 63, "speed": 87, "lifeMs": 496, "length": 7, "width": 2.2, "gravity": 18},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [76,21], "radius": 4, "rays": 4, "rayLength": 10, "rotation": 24, "lifeMs": 279, "atMs": 458}
+      ]
+    },
+    {
+      "id": "win",
+      "durationMs": 950,
+      "impactMs": 200,
+      "frameMs": 50,
+      "seed": 9897,
+      "primitives": [
+        {"type": "slash", "colors": ["ivory","lemon","gold","honey"], "center": [54,54], "radius": 38, "from": -146, "to": 34, "width": 5, "squash": 1, "trail": 0.79, "fadeMs": 289},
+        {"type": "slash", "colors": ["ivory","peach","vermillion","ruby"], "center": [54,54], "radius": 38, "from": 34, "to": 214, "width": 5, "squash": 1, "trail": 0.79, "fadeMs": 289},
+        {"type": "ring", "colors": ["ivory","lemon","gold","honey"], "origin": [54,54], "radius": [14,50], "width": [5,0.7], "squash": 1, "lifeMs": 348},
+        {"type": "ring", "colors": ["ivory","peach","vermillion","ruby"], "origin": [54,54], "radius": [7,42], "width": [3,0.4], "squash": 1, "lifeMs": 422, "atMs": 260},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [54,54], "radius": 14, "rays": 12, "rayLength": 49, "rotation": 15, "lifeMs": 194},
+        {"type": "sparks", "colors": ["ivory","lemon","gold","honey"], "origin": [54,54], "count": 21, "angle": 0, "spread": 360, "speed": 96, "lifeMs": 484, "length": 9, "width": 2.3, "gravity": 33},
+        {"type": "sparks", "colors": ["ivory","peach","vermillion","ruby"], "origin": [54,54], "count": 13, "angle": 0, "spread": 360, "speed": 69, "lifeMs": 540, "length": 6, "width": 2.1, "gravity": 66, "atMs": 270},
+        {"type": "flash", "colors": ["foam","mint","jade","pine"], "origin": [26,24], "radius": 5, "rays": 4, "rayLength": 11, "rotation": 0, "lifeMs": 302, "atMs": 253},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [83,61], "radius": 5, "rays": 4, "rayLength": 11, "rotation": 14, "lifeMs": 302, "atMs": 329},
+        {"type": "flash", "colors": ["foam","mint","jade","pine"], "origin": [23,73], "radius": 5, "rays": 4, "rayLength": 11, "rotation": 28, "lifeMs": 302, "atMs": 405},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [64,19], "radius": 5, "rays": 4, "rayLength": 11, "rotation": 42, "lifeMs": 302, "atMs": 481},
+        {"type": "flash", "colors": ["foam","mint","jade","pine"], "origin": [86,35], "radius": 5, "rays": 4, "rayLength": 11, "rotation": 56, "lifeMs": 302, "atMs": 557},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [51,85], "radius": 5, "rays": 4, "rayLength": 11, "rotation": 70, "lifeMs": 302, "atMs": 633}
+      ]
+    }
+  ]
+}

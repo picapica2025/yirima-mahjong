@@ -12,9 +12,9 @@
 .table-finish::before {background:var(--table-felt,url(/parlor/velvet.png?v=5)) repeat;opacity:.083}
 .table-finish::after {background:var(--table-crest,url(/parlor/crest.png?v=5)) center 45% / auto min(37vw,79%) no-repeat;opacity:.082}
 .table-finish i {position:absolute;width:min(27%,295px);height:42%;opacity:.54;background:var(--table-corner,url(/parlor/bamboo.png?v=5)) top left / contain no-repeat}
-.table-finish i:first-child {top:0;left:0}
-.table-finish i:nth-child(2) {top:0;right:0;transform:scaleX(-1)}
-.table-finish i:nth-child(3) {bottom:0;left:0;transform:scaleY(-1)}
+.table-finish i:first-of-type {top:0;left:0}
+.table-finish i:nth-of-type(2) {top:0;right:0;transform:scaleX(-1)}
+.table-finish i:nth-of-type(3) {bottom:0;left:0;transform:scaleY(-1)}
 .table-finish i:last-child {bottom:0;right:0;transform:scale(-1)}
 .look-trigger {display:inline-flex;align-items:center;justify-content:center;gap:9px;color:inherit;min-height:42px;font-weight:700}
 .look-icon {display:flex;align-items:center;justify-content:center;font-size:17px;width:31px}

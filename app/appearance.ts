@@ -2,8 +2,9 @@ import type { Tile, Meld, Discard } from "../lib/riichi";
 import { isWild, type Rules } from "../lib/variants.ts";
 export const tables={jade:"竹影綠",indigo:"夜海藍",plum:"梅子紫"};
 export const backs={lotus:"翡翠蓮瓣",star:"靛藍星紋",knot:"朱砂方勝"};
-export type Look={table:keyof typeof tables;back:keyof typeof backs;large:boolean;motion:boolean};
-export const defaults:Look={table:"jade",back:"lotus",large:false,motion:true};
+export const depths={slim:"薄牌",classic:"標準",deep:"厚牌"};
+export type Look={table:keyof typeof tables;back:keyof typeof backs;depth:keyof typeof depths;large:boolean;motion:boolean};
+export const defaults:Look={table:"jade",back:"lotus",depth:"classic",large:false,motion:true};
 
 export function readLook(raw:string|null):Look {
   try {
@@ -11,6 +12,7 @@ export function readLook(raw:string|null):Look {
     return {
       table:typeof a?.table==="string" && Object.hasOwn(tables,a.table)?a.table:defaults.table,
       back:typeof a?.back==="string" && Object.hasOwn(backs,a.back)?a.back:defaults.back,
+      depth:typeof a?.depth==="string" && Object.hasOwn(depths,a.depth)?a.depth:defaults.depth,
       large:a?.large===true, motion:a?.motion!==false,
     };
   } catch {return defaults;}

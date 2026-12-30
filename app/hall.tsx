@@ -144,7 +144,7 @@ export function Hall({name,onName,busy,error,options:r,change,create,ready}:Entr
     if(ids.length && !ids.includes(r.id))select(ids[0]);
   };
   const style=useLook();
-  return <main className="landing-shell" {...appearance(style.look)}>
+  return <main className="landing-shell" {...appearance(style.look)} style={style.surfaces}>
     <header className="mast"><Brand/><div className="nav-actions">
       <span className="nav-note">免登入，連結入座</span>
       <StylePicker {...style}/>
@@ -231,7 +231,7 @@ export function Lobby({name,onName,busy,error,room,copy,copied,join,send,connect
   const host=room.viewerSeat===room.hostSeat, guest=room.viewerSeat===null;
   const full=room.players.length===4;
   const style=useLook();
-  return <main className="lobby-shell" {...appearance(style.look)}>
+  return <main className="lobby-shell" {...appearance(style.look)} style={style.surfaces}>
     <header className="mast"><Brand/><div className="nav-actions"><span className="nav-note">免登入</span><StylePicker {...style}/></div></header>
     <section className="waiting">
       <h1>{guest ? "朋友邀你打" : "已入座"}　{room.rules.manual?"自由桌":editions[room.rules.id].label}</h1>

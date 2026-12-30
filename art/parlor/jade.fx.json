@@ -1,0 +1,72 @@
+{
+  "schema": "codeart2d.fx.v1",
+  "canvas": [96,96],
+  "origin": [48,48],
+  "palette": {
+    "ivory": "#fffbe4",
+    "lemon": "#ffdf82",
+    "gold": "#edaa40",
+    "honey": "#bd662b",
+    "foam": "#e5fff6",
+    "mint": "#9af9cb",
+    "jade": "#3dcaa1",
+    "pine": "#177e76",
+    "frost": "#dffbff",
+    "ice": "#95e2ff",
+    "blue": "#508bff",
+    "indigo": "#5160c2",
+    "peach": "#ffac81",
+    "vermillion": "#f94d37",
+    "ruby": "#af152e"
+  },
+  "routes": ["vector"],
+  "effects": [
+    {
+      "id": "chi",
+      "durationMs": 500,
+      "impactMs": 150,
+      "frameMs": 50,
+      "seed": 8736,
+      "primitives": [
+        {"type": "slash", "colors": ["foam","mint","jade","pine"], "center": [48,46], "radius": 39, "from": 182, "to": 351, "width": 6, "squash": 0.62, "trail": 0.79, "fadeMs": 225},
+        {"type": "slash", "colors": ["ivory","lemon","gold","honey"], "center": [48,46], "radius": 34, "from": 179, "to": 335, "width": 2.4, "squash": 0.57, "trail": 0.79, "fadeMs": 205, "startMs": 50},
+        {"type": "sparks", "colors": ["foam","mint","jade","pine"], "origin": [77,42], "count": 10, "angle": -75, "spread": 98, "speed": 92, "lifeMs": 348, "length": 6, "width": 1.95, "gravity": 82},
+        {"type": "sparks", "colors": ["ivory","lemon","gold","honey"], "origin": [19,40], "count": 6, "angle": -88, "spread": 90, "speed": 84, "lifeMs": 301, "length": 6, "width": 1.7, "gravity": 90, "atMs": 80},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [83,40], "radius": 4, "rays": 4, "rayLength": 9, "rotation": 20, "lifeMs": 158},
+        {"type": "flash", "colors": ["foam","mint","jade","pine"], "origin": [58,27], "radius": 4, "rays": 4, "rayLength": 9, "rotation": 20, "lifeMs": 164, "atMs": 250}
+      ]
+    },
+    {
+      "id": "pon",
+      "durationMs": 500,
+      "impactMs": 100,
+      "frameMs": 50,
+      "seed": 6534,
+      "primitives": [
+        {"type": "ring", "colors": ["frost","ice","blue","indigo"], "origin": [48,48], "radius": [7,29], "width": [3,0.8], "squash": 0.9, "lifeMs": 193, "atMs": 0},
+        {"type": "flash", "colors": ["ivory","lemon","gold","honey"], "origin": [48,48], "radius": 11, "rays": 8, "rayLength": 36, "rotation": 12, "lifeMs": 192},
+        {"type": "ring", "colors": ["ivory","lemon","gold","honey"], "origin": [48,48], "radius": [15,44], "width": [5,0.55], "squash": 0.69, "lifeMs": 240},
+        {"type": "sparks", "colors": ["ivory","lemon","gold","honey"], "origin": [28,46], "count": 10, "angle": 183, "spread": 125, "speed": 72, "lifeMs": 356, "length": 7, "width": 2.05, "gravity": 22},
+        {"type": "sparks", "colors": ["ivory","peach","vermillion","ruby"], "origin": [68,46], "count": 10, "angle": -3, "spread": 115, "speed": 68, "lifeMs": 355, "length": 7, "width": 2.1, "gravity": 22},
+        {"type": "sparks", "colors": ["ivory","lemon","gold","honey"], "origin": [48,46], "count": 12, "angle": 90, "spread": 360, "speed": 102, "lifeMs": 423, "length": 6, "width": 2, "gravity": 25}
+      ]
+    },
+    {
+      "id": "kan",
+      "durationMs": 600,
+      "impactMs": 150,
+      "frameMs": 50,
+      "seed": 7825,
+      "primitives": [
+        {"type": "slash", "colors": ["frost","ice","blue","indigo"], "center": [47,45], "radius": 33, "from": 208, "to": 47, "width": 6, "squash": 0.96, "trail": 0.79, "fadeMs": 190},
+        {"type": "slash", "colors": ["frost","ice","blue","indigo"], "center": [49,45], "radius": 33, "from": -28, "to": 133, "width": 6, "squash": 0.96, "trail": 0.79, "fadeMs": 190},
+        {"type": "ring", "colors": ["frost","ice","blue","indigo"], "origin": [48,69], "radius": [7,43], "width": [4.6,0.6], "squash": 0.35, "lifeMs": 287},
+        {"type": "ring", "colors": ["ivory","lemon","gold","honey"], "origin": [48,69], "radius": [4,36], "width": [3,0.4], "squash": 0.42, "lifeMs": 280, "atMs": 200},
+        {"type": "flash", "colors": ["frost","ice","blue","indigo"], "origin": [48,64], "radius": 7, "rays": 6, "rayLength": 27, "rotation": 30, "lifeMs": 136},
+        {"type": "sparks", "colors": ["frost","ice","blue","indigo"], "origin": [33,67], "count": 12, "angle": -120, "spread": 64, "speed": 91, "lifeMs": 442, "length": 8, "width": 2.24, "gravity": 70},
+        {"type": "sparks", "colors": ["frost","ice","blue","indigo"], "origin": [63,67], "count": 12, "angle": -60, "spread": 64, "speed": 91, "lifeMs": 442, "length": 8, "width": 2.24, "gravity": 70},
+        {"type": "sparks", "colors": ["ivory","lemon","gold","honey"], "origin": [48,67], "count": 12, "angle": -90, "spread": 85, "speed": 130, "lifeMs": 364, "length": 5, "width": 1.86, "gravity": 18, "atMs": 213}
+      ]
+    }
+  ]
+}

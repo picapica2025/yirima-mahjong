@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {faces,cornerArt,medallion,cloth,detailSvg} from "../art/parlor/masters.mjs";
 import {verifyAtlas} from "../art/parlor/verify-atlas.mjs";
+import {cues,drawFrame} from "../art/parlor/light.mjs";
 import {styleFor} from "../art/parlor/animation.mjs";
 const read=path=>readFile(new URL("../"+path,import.meta.url));
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
@@ -74,4 +75,65 @@ test("draw, discard and win timelines follow the verified Forge frame map",async
  assert.equal(frames.meta.frameTags.length,3);
  const png=await read("public/parlor/gilt.png");
  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[frames.meta.size.w,frames.meta.size.h]);
+});
+
+// Independent source of truth: Agent Sprite Forge 1.1.3 effect_shapes,
+// sampled at each frame's midpoint. Quantize to 1/10000 of a logical px to
+// avoid comparing platform trig noise. Order and pigments are significant.
+const verified={
+  "chi": [
+    10,
+    500,
+    150,
+    "e234b29236d1a0b09c4bf7c0e6fc818588391e5c6125c24589e9a1eafd811d2b"
+  ],
+  "pon": [
+    10,
+    500,
+    100,
+    "91c1703be75ad241586f4be4a591f950b0b49a5f79f76bde80c675b15a6bf566"
+  ],
+  "kan": [
+    12,
+    600,
+    150,
+    "c6b6d1b8b4b90dd30d225ff7232aa6033739608e63a6e3c2927688130b83aa61"
+  ],
+  "riichi": [
+    15,
+    750,
+    200,
+    "057d830b951ffc7f37c154a6f5ee236e12c105a9295056a205dad4925ae58c4d"
+  ],
+  "win": [
+    19,
+    950,
+    200,
+    "6ce65984af581acd57a456e3b23d85d22d376b40cb0f103934c91e86d600cec7"
+  ]
+};
+test("66 browser frames match Forge geometry, colors, timing and contact points",()=>{
+  const encode=v=>Array.isArray(v)?v.map(encode):typeof v==="string"?v.toLowerCase():Math.round(v*10000);
+  assert.deepEqual(Object.keys(cues),Object.keys(verified));
+  let total=0;
+  for(const [kind,[n,duration,hit,expected]] of Object.entries(verified)){
+    const score=cues[kind];
+    assert.deepEqual([score.durationMs,score.impactMs,score.frameMs],[duration,hit,50]);
+    assert.equal(n*score.frameMs,duration);
+    const all=[],calls=[];
+    const paint=op=>(...args)=>calls.push(encode([op,...args]));
+    const pen={line:paint("capsule"),polygon:paint("poly"),dot:paint("disc"),ring:paint("ring")};
+    for(let i=0;i<n;i++){
+      calls.length=0;
+      drawFrame(pen,kind,i);
+      assert(calls.length>0);
+      total+=calls.length;
+      all.push(sha(JSON.stringify(calls)));
+    }
+    assert.equal(sha(all.join("")),expected,kind);
+    calls.length=0;
+    for(const t of [-1,NaN,n,n+1])drawFrame(pen,kind,t);
+    assert.deepEqual(calls,[]);
+  }
+  assert.equal(total,1385);
 });

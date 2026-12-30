@@ -3,6 +3,9 @@ import { headers } from "next/headers";
 import "./globals.css";
 import "./parlor.css";
 import "./gilt.css";
+import "./ivory.css";
+import "./studio.css";
+import "./calls.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
