@@ -98,4 +98,7 @@
   .showcase .quiet-button {padding-inline:9px}
 }
 @media(max-height:590px){.look-head {position:static}}
-@media(prefers-reduced-motion:reduce){.style-picker .can-animate {display:none}}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){
+  .style-picker .can-animate {display:none}
+  .showcase .reduce-tip {display:block}
+}

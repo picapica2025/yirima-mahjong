@@ -85,6 +85,12 @@
     pointer-events:none;z-index:0;width:var(--sheet);height:var(--sheet);
     opacity:0;animation:cue-shimmer calc(var(--length) * var(--pace)) linear both
   }
+  /* Fade the single-tile burst before the caption, even on narrow phones.
+     Measure from the tile centre, not the edge of the fixed-size canvas. */
+  .playing:is(.call-win,.call-riichi) .call-light {
+    font-size:var(--piece);
+    mask-image:linear-gradient(to right,transparent calc(50% - .98em),#000 calc(50% - .58em))
+  }
   [data-motion=on] .call-notice>div {animation:notice-in 175ms cubic-bezier(.2,.76,.32,1.3) both}
   .playing .call-title b {animation:stamp-in calc(350ms * var(--pace)) cubic-bezier(.2,.68,.2,1.18) both}
   .playing.call-chi .call-piece {

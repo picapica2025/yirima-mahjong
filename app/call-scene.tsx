@@ -96,8 +96,8 @@ export function CallPreview({enabled,setEnabled}:{enabled:boolean;setEnabled:(v:
         onChange={e=>{slower(e.target.checked);replay(n=>n+1);}}/>慢放試播</label>
       <button type="button" className="quiet-button can-animate" disabled={!enabled} onClick={()=>replay(n=>n+1)}>再播一次</button>
     </div>
-    <p className="hint reduce-tip">系統已啟用減少動態效果，改以靜態牌組展示。</p>
-    <p className="hint">{enabled?"點選動作即可試看。":"已關閉動效，仍保留牌組和動作提示。"}慢放只用於試播，不影響牌局。</p>
+    <p className="hint reduce-tip">依系統顯示設定，改以靜態牌組展示。</p>
+    <p className="hint can-animate">{enabled?"點選動作即可試看。慢放只用於試播，不影響牌局。":"已關閉動效，仍保留牌組和動作提示。"}</p>
   </section>;
 }
 
